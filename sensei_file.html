@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensei File</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0d1117">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #0d1117; color: #e6edf3;
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px 0; }
+  .sub { color: #8b949e; font-size: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #30363d;
+           background: #21262d; color: #e6edf3; font-size: 16px; }
+  button.main { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  #bConnect { background: #fff; border-color: #fff; color: #0d1117; font-weight: 600; }
+  button:disabled { opacity: .4; }
+  #status { margin-bottom: 12px; min-height: 22px; }
+  .bar { height: 6px; background: #21262d; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: #D15D18; }
+  .file { padding: 8px 8px 10px 8px; border-bottom: 1px solid #21262d; border-radius: 6px; }
+  .file.sel { background: #2d333b; }
+  .file.sel .size { color: #e6edf3; }
+  .file .info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .file .btns { display: flex; gap: 8px; margin-top: 8px; }
+  button.del { border-color: #8e2b2b; }
+  button.del.ask { background: #b62324; border-color: #b62324; color: #fff; }
+  .file .name { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .file .size { color: #8b949e; font-size: 14px; }
+  #preview { display: none; position: sticky; top: 0; z-index: 5; background: #0d1117; padding: 8px 0 10px 0; margin-bottom: 4px; border-bottom: 1px solid #30363d; }
+  #preview canvas { height: min(40vh, 340px); width: auto; aspect-ratio: 1 / 1; max-width: 100%; image-rendering: pixelated; border: 1px solid #30363d; display: block; }
+  #preview .bar2 { margin-top: 6px; }
+  #preview .cap { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #log { margin-top: 16px; padding: 8px; background: #161b22; border-radius: 8px; color: #8b949e;
+         font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .tab { flex: 1; }
+  .tab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Sensei File</h1>
+<div class="sub">I file della scheda Sensei, via USB.</div>
+
+<div class="row">
+  <button id="bConnect" class="main">Connetti</button>
+  <button id="bRefresh" disabled>Aggiorna</button>
+  <button id="bRestart" disabled>Riavvia la scheda</button>
+</div>
+<div id="status"></div>
+<div class="tabs">
+  <button id="tImg" class="tab on">Immagini</button>
+  <button id="tFile" class="tab">File</button>
+</div>
+
+<div id="pImg">
+  <div class="row"><button id="bAll" disabled>Salva tutte</button></div>
+  <div id="preview">
+    <canvas id="pimg" width="240" height="240"></canvas>
+    <div class="bar"><div></div></div>
+    <div class="bar2"><span class="cap" id="pcap"></span></div>
+  </div>
+  <div id="listImg"></div>
+</div>
+
+<div id="pFile" style="display:none">
+  <div class="row">
+    <button id="bUp" disabled>Upload</button>
+    <button id="bBack" disabled>Indietro</button>
+    <input type="file" id="fUp" multiple style="display:none">
+  </div>
+  <div class="bar"><div></div></div>
+  <div class="sub" id="cwd"></div>
+  <div id="listFile"></div>
+</div>
+
+<div id="log"></div>
+
+<script id="core">
+// ---- core: talks to MicroPython through the raw REPL over a USB CDC-ACM data interface ----
+// Works on any object with transferIn(ep, len) and transferOut(ep, data) like a WebUSB device.
+const NAME_OK = /^[A-Za-z0-9_. \-]+$/;
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+function Board(dev, epIn, epOut, log) {
+  this.dev = dev; this.epIn = epIn; this.epOut = epOut; this.log = log || function () {};
+  this.buf = new Uint8Array(65536); this.len = 0; this.cb = null; this.alive = true;
+}
+Board.prototype.pump = async function () {
+  while (this.alive) {
+    let r;
+    try { r = await this.dev.transferIn(this.epIn, 1024); } catch (e) { this.alive = false; break; }
+    if (r.status === 'stall') { continue; }
+    if (r.data && r.data.byteLength) {
+      const c = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+      if (this.len + c.length > this.buf.length) {
+        const n = new Uint8Array(Math.max(this.buf.length * 2, this.len + c.length));
+        n.set(this.buf.subarray(0, this.len)); this.buf = n;
+      }
+      this.buf.set(c, this.len); this.len += c.length;
+      if (this.cb) { this.cb(); }
+    }
+  }
+  if (this.cb) { this.cb(); }
+};
+Board.prototype.clear = function () { this.len = 0; };
+Board.prototype.write = function (bytes) { return this.dev.transferOut(this.epOut, bytes); };
+Board.prototype.waitFor = function (check, ms) {
+  const self = this;
+  return new Promise(function (res, rej) {
+    const t = setTimeout(function () { self.cb = null; rej(new Error('timeout')); }, ms);
+    const run = function () {
+      const r = check();
+      if (r !== undefined) { clearTimeout(t); self.cb = null; res(r); }
+      else if (!self.alive) { clearTimeout(t); self.cb = null; rej(new Error('board disconnected')); }
+      else { self.cb = run; }
+    };
+    run();
+  });
+};
+Board.prototype.find = function (seq, from) {
+  const b = this.buf, n = this.len - seq.length;
+  for (let i = from; i <= n; i++) {
+    let k = 0;
+    while (k < seq.length && b[i + k] === seq.charCodeAt(k)) { k++; }
+    if (k === seq.length) { return i; }
+  }
+  return -1;
+};
+// stop the program that is running and enter the raw REPL
+Board.prototype.enterRaw = async function () {
+  const banner = 'raw REPL; CTRL-B to exit\r\n>';
+  for (let tent = 0; tent < 3; tent++) {
+    await this.write(new Uint8Array([3, 3]));
+    await sleep(300);
+    this.clear();
+    await this.write(new Uint8Array([1]));
+    try {
+      await this.waitFor(function () {
+        return this.find(banner, 0) >= 0 ? true : undefined;
+      }.bind(this), 1500);
+      this.clear();
+      return;
+    } catch (e) { this.log('raw REPL not ready, retry ' + (tent + 1)); }
+  }
+  throw new Error('the board does not answer');
+};
+// run python code in the raw REPL; returns {out: Uint8Array (stdout), err: string}
+Board.prototype.exec = async function (code, onProgress, limitMs) {
+  const self = this;
+  this.clear();
+  const src = new TextEncoder().encode(code);
+  for (let i = 0; i < src.length; i += 128) { await this.write(src.subarray(i, i + 128)); }
+  await this.write(new Uint8Array([4]));
+  await this.waitFor(function () {
+    if (self.len < 2) { return undefined; }
+    return (self.buf[0] === 79 && self.buf[1] === 75) ? true : false;
+  }, 5000).then(function (ok) { if (!ok) { throw new Error('unexpected answer from the board'); } });
+  let scan = 2, first = -1, second = -1;
+  await this.waitFor(function () {
+    while (scan < self.len) {
+      if (self.buf[scan] === 4) {
+        if (first < 0) { first = scan; } else { second = scan; scan++; break; }
+      }
+      scan++;
+    }
+    if (onProgress) { onProgress((first < 0 ? self.len : first) - 2); }
+    if (second >= 0 && self.len > second + 1) { return true; }   // also the final '>'
+    return undefined;
+  }, limitMs || 60000);
+  const out = self.buf.slice(2, first);
+  const err = new TextDecoder().decode(self.buf.subarray(first + 1, second));
+  this.clear();
+  return { out: out, err: err };
+};
+// path of a file or folder on the board, relative to the root: names separated by '/', no '..'
+function pathOk(p) {
+  return /^[A-Za-z0-9_. \-\/]+$/.test(p) && p.charAt(0) !== '/' && p.split('/').every(function (x) { return x !== '' && x !== '..'; });
+}
+// files and folders inside folder dir ('' = root); the folders have dir: true
+Board.prototype.list = async function (dir) {
+  dir = dir || '';
+  if (dir !== '' && !pathOk(dir)) { throw new Error('nome non valido'); }
+  const r = await this.exec("import os\np='" + dir + "'\nfor n in sorted(os.listdir(p) if p else os.listdir()):\n s=os.stat((p+'/' if p else '')+n)\n print(n,s[6],(s[0]&0x4000)>>14)\n");
+  if (r.err) { throw new Error(r.err); }
+  const files = [];
+  const log = this.log;
+  new TextDecoder().decode(r.out).split('\n').forEach(function (l) {
+    const m = /^(.+) (\d+) ([01])\s*$/.exec(l.replace(/\r/g, ''));
+    if (!m) { return; }
+    if (!NAME_OK.test(m[1])) { log('nome non gestito: ' + m[1]); return; }
+    files.push({ name: m[1], path: (dir ? dir + '/' : '') + m[1], size: parseInt(m[2], 10), dir: m[3] === '1' });
+  });
+  return files;
+};
+Board.prototype.read = async function (path, size, onFrac) {
+  if (!pathOk(path)) { throw new Error('nome non valido'); }
+  const code = "import binascii\nf=open('" + path + "','rb')\nwhile 1:\n b=f.read(768)\n if not b:break\n print(binascii.b2a_base64(b).decode(),end='')\nf.close()\n";
+  const r = await this.exec(code, function (n) { if (onFrac && size) { onFrac(Math.min(1, n * 0.75 / size)); } }, 900000);
+  if (r.err) { throw new Error(r.err); }
+  let txt = new TextDecoder().decode(r.out).replace(/[^A-Za-z0-9+\/=]/g, '');
+  const bin = atob(txt);
+  const data = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) { data[i] = bin.charCodeAt(i); }
+  if (data.length !== size) { throw new Error('dimensione diversa: ricevuti ' + data.length + ', attesi ' + size); }
+  return data;
+};
+// write a file on the board: chunks of 2048 bytes, each one appended in its own run
+Board.prototype.put = async function (path, data, onFrac) {
+  if (!pathOk(path)) { throw new Error('nome non valido: ' + path); }
+  if (data.length === 0) {
+    const r0 = await this.exec("f=open('" + path + "','wb')\nf.close()\n");
+    if (r0.err) { throw new Error(r0.err); }
+    return;
+  }
+  const CH = 2048;
+  for (let i = 0; i < data.length; i += CH) {
+    const part = data.subarray(i, i + CH);
+    let s = '';
+    for (let k = 0; k < part.length; k++) { s += String.fromCharCode(part[k]); }
+    const code = "import binascii\nf=open('" + path + "','" + (i === 0 ? 'wb' : 'ab') + "')\nf.write(binascii.a2b_base64('" + btoa(s) + "'))\nf.close()\n";
+    const r = await this.exec(code);
+    if (r.err) { throw new Error(r.err); }
+    if (onFrac) { onFrac(Math.min(1, (i + part.length) / data.length)); }
+  }
+};
+// delete a file, or a folder with everything inside
+Board.prototype.remove = async function (path) {
+  if (!pathOk(path)) { throw new Error('nome non valido'); }
+  const r = await this.exec("import os\ndef r(p):\n if os.stat(p)[0]&0x4000:\n  for x in os.listdir(p):r(p+'/'+x)\n  os.rmdir(p)\n else:os.remove(p)\nr('" + path + "')\n");
+  if (r.err) { throw new Error(r.err); }
+};
+// leave the raw REPL and restart the board: main.py runs again and shows the menu
+Board.prototype.restart = async function () {
+  await this.write(new Uint8Array([2]));
+  await sleep(100);
+  await this.write(new Uint8Array([4]));
+};
+
+// open the first USB serial (CDC-ACM) function of a WebUSB device
+async function openBoard(dev, log) {
+  await dev.open();
+  if (dev.configuration === null) { await dev.selectConfiguration(1); }
+  let comm = null, data = null, epIn = null, epOut = null;
+  dev.configuration.interfaces.forEach(function (itf) {
+    const a = itf.alternates[0];
+    log('interface ' + itf.interfaceNumber + ' class ' + a.interfaceClass + ' sub ' + a.interfaceSubclass);
+    if (a.interfaceClass === 2 && a.interfaceSubclass === 2 && comm === null) { comm = itf.interfaceNumber; }
+    if (a.interfaceClass === 10 && data === null) {
+      let i = null, o = null;
+      a.endpoints.forEach(function (e) {
+        if (e.type === 'bulk' && e.direction === 'in' && i === null) { i = e.endpointNumber; }
+        if (e.type === 'bulk' && e.direction === 'out' && o === null) { o = e.endpointNumber; }
+      });
+      if (i !== null && o !== null) { data = itf.interfaceNumber; epIn = i; epOut = o; }
+    }
+  });
+  if (data === null) { throw new Error('no USB serial function found on this device'); }
+  if (comm !== null) { await dev.claimInterface(comm); }
+  await dev.claimInterface(data);
+  if (comm !== null) {
+    // DTR on: MicroPython sends text only when the host says the port is open
+    await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x01, index: comm });
+  }
+  const b = new Board(dev, epIn, epOut, log);
+  b.pump();
+  return b;
+}
+</script>
+<script id="ui">
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  const logEl = $('log');
+  function log(s) { logEl.textContent += s + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+  function status(s) { $('status').textContent = s; }
+  function bar(f) { Array.prototype.forEach.call(document.querySelectorAll('.bar'), function (b) { b.firstChild.style.width = Math.round(f * 100) + '%'; }); }
+  function isBmp(name) { return /\.bmp$/i.test(name); }
+
+  let board = null, files = [], entries = [], cwd = '', current = null, busy = false;
+
+  if (!window.isSecureContext || !navigator.usb) {
+    status('WebUSB non e disponibile qui. Apri questo file con Chrome su Android, non dentro un\'altra app.');
+    log('secure context: ' + window.isSecureContext + ', navigator.usb: ' + !!navigator.usb);
+    $('bConnect').disabled = true;
+  }
+
+  function setConnected(on) {
+    $('bConnect').disabled = on;
+    $('bRefresh').disabled = !on;
+    $('bAll').disabled = !on;
+    $('bUp').disabled = !on;
+    $('bBack').disabled = !on;
+    $('bRestart').disabled = !on;
+    if (!on) { board = null; files = []; entries = []; cwd = ''; $('listImg').textContent = ''; $('listFile').textContent = ''; $('cwd').textContent = ''; }
+  }
+
+  // tabs
+  function tab(img) {
+    $('pImg').style.display = img ? 'block' : 'none';
+    $('pFile').style.display = img ? 'none' : 'block';
+    $('tImg').className = 'tab' + (img ? ' on' : '');
+    $('tFile').className = 'tab' + (img ? '' : ' on');
+  }
+  $('tImg').onclick = function () { tab(true); };
+  $('tFile').onclick = function () { tab(false); };
+
+  // draws a 24-bit BMP on the canvas
+  function drawBmp(canvas, data) {
+    if (data.length < 54 || data[0] !== 66 || data[1] !== 77) { throw new Error('non e un file BMP'); }
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const off = dv.getUint32(10, true), w = dv.getInt32(18, true), h0 = dv.getInt32(22, true), bpp = dv.getUint16(28, true);
+    if (bpp !== 24 || w <= 0 || w > 2048 || h0 === 0 || Math.abs(h0) > 2048) { throw new Error('formato BMP non gestito'); }
+    const h = Math.abs(h0), rb = ((w * 3 + 3) >> 2) << 2;
+    if (off + rb * h > data.length) { throw new Error('file BMP incompleto'); }
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(w, h), px = img.data;
+    for (let y = 0; y < h; y++) {
+      let s = off + (h0 > 0 ? h - 1 - y : y) * rb, d = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        px[d] = data[s + 2]; px[d + 1] = data[s + 1]; px[d + 2] = data[s]; px[d + 3] = 255;
+        s += 3; d += 4;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function fmt(n) {
+    if (n < 1024) { return n + ' B'; }
+    if (n < 1048576) { return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'; }
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+
+  // first tap asks, second tap on the same button deletes the file from the board
+  function delButton(f) {
+    const bd = document.createElement('button'); bd.textContent = 'Elimina'; bd.className = 'del';
+    let ask = null;
+    bd.onclick = function () {
+      if (!ask) {
+        bd.textContent = 'Confermi?'; bd.className = 'del ask';
+        ask = setTimeout(function () { ask = null; bd.textContent = 'Elimina'; bd.className = 'del'; }, 4000);
+        return;
+      }
+      clearTimeout(ask); ask = null;
+      del(f);
+    };
+    return bd;
+  }
+
+  function makeRow(f, buttons) {
+    const row = document.createElement('div'); row.className = 'file' + (current && current.name === f.name ? ' sel' : '');
+    const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = f.name + (f.dir ? '/' : '');
+    const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? 'cartella' : fmt(f.size);
+    const info = document.createElement('div'); info.className = 'info';
+    const btns = document.createElement('div'); btns.className = 'btns';
+    info.appendChild(nm); info.appendChild(sz);
+    buttons.forEach(function (b) { btns.appendChild(b); });
+    row.appendChild(info); row.appendChild(btns);
+    return row;
+  }
+
+  function btn(text, fn) {
+    const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b;
+  }
+
+  function showList() {
+    const li = $('listImg'), lf = $('listFile');
+    li.textContent = ''; lf.textContent = '';
+    let nimg = 0;
+    // tab Immagini: i .bmp della cartella principale
+    files.forEach(function (f) {
+      f.row = null;
+      if (!f.dir && isBmp(f.name)) {
+        nimg++;
+        f.row = makeRow(f, [btn('View', function () { get(f, false); }), btn('Salva', function () { get(f, true); }), delButton(f)]);
+        li.appendChild(f.row);
+      }
+    });
+    // tab File: tutto quello che c'e nella cartella aperta
+    entries.forEach(function (f) {
+      if (f.dir) {
+        lf.appendChild(makeRow(f, [btn('Apri', function () { openDir(f.path); }), delButton(f)]));
+      } else {
+        lf.appendChild(makeRow(f, [btn('Scarica', function () { download(f); }), delButton(f)]));
+      }
+    });
+    if (!nimg) { li.textContent = 'Nessuna immagine .bmp sulla scheda.'; }
+    if (!entries.length) { lf.textContent = cwd ? 'Cartella vuota.' : 'Nessun file sulla scheda.'; }
+    $('cwd').textContent = '/' + cwd;
+    $('bBack').disabled = !board || cwd === '';
+    status('Connesso. ' + entries.length + (cwd ? ' voci in /' + cwd + '.' : ' voci sulla scheda.'));
+  }
+
+  async function openDir(path) {
+    if (busy) { return; }
+    cwd = path;
+    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+  }
+
+  async function refresh() {
+    status('Leggo l\'elenco dei file...');
+    files = await board.list('');
+    entries = files;
+    if (cwd) {
+      try { entries = await board.list(cwd); } catch (e) { cwd = ''; entries = files; }
+    }
+    showList();
+  }
+
+  function save(name, data, type) {
+    const url = URL.createObjectURL(new Blob([data], { type: type || 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+
+  // the selected image gets a dark grey background
+  function mark(name) {
+    files.forEach(function (x) { if (x.row) { x.row.className = 'file' + (x.name === name ? ' sel' : ''); } });
+  }
+
+  // the image that was just opened goes right under the picture
+  function placeRow(f) {
+    if (!f.row) { return; }
+    f.row.style.scrollMarginTop = $('preview').offsetHeight + 'px';
+    f.row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function get(f, doSave) {
+    if (busy) { return; }
+    busy = true;
+    try {
+      status('Scarico ' + f.name + '...');
+      mark(f.name);
+      $('preview').style.display = 'block';
+      bar(0);
+      const data = await board.read(f.path, f.size, bar);
+      bar(1);
+      current = { name: f.name, data: data };
+      if (doSave) { save(f.name, data, 'image/bmp'); }
+      drawBmp($('pimg'), data);
+      $('pcap').textContent = f.name;
+      placeRow(f);
+      status(doSave ? f.name + ' salvato.' : f.name + ' scaricato.');
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  }
+
+  async function download(f) {
+    if (busy) { return; }
+    busy = true;
+    try {
+      status('Scarico ' + f.name + '...');
+      bar(0);
+      const data = await board.read(f.path, f.size, bar);
+      bar(1);
+      save(f.name, data);
+      status(f.name + ' salvato.');
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  }
+
+  async function del(f) {
+    if (busy) { return; }
+    busy = true;
+    try {
+      status('Elimino ' + f.path + ' dalla scheda...');
+      await board.remove(f.path);
+      if (current && current.name === f.name) { current = null; $('preview').style.display = 'none'; }
+      busy = false;
+      await refresh();
+      status(f.path + ' eliminato dalla scheda.');
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  }
+
+  // Upload: the file picker of Android; every chosen file goes to the root of the board's flash
+  $('bBack').onclick = async function () {
+    if (busy || cwd === '') { return; }
+    const k = cwd.lastIndexOf('/');
+    cwd = k < 0 ? '' : cwd.substring(0, k);
+    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+  };
+
+  $('bUp').onclick = function () { if (!busy) { $('fUp').click(); } };
+  $('fUp').onchange = async function () {
+    const list = Array.prototype.slice.call(this.files);
+    this.value = '';
+    if (!list.length || busy) { return; }
+    busy = true;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        const fl = list[i];
+        const old = entries.some(function (x) { return x.name === fl.name; });
+        status('Carico ' + fl.name + ' (' + (i + 1) + '/' + list.length + ')...');
+        bar(0);
+        const data = new Uint8Array(await fl.arrayBuffer());
+        await board.put((cwd ? cwd + '/' : '') + fl.name, data, bar);
+        bar(1);
+        busy = false;
+        await refresh();
+        busy = true;
+        const g = entries.filter(function (x) { return x.name === fl.name; })[0];
+        if (!g || g.size !== data.length) { throw new Error(fl.name + ': dimensione sulla scheda diversa da quella inviata'); }
+        status(fl.name + (old ? ' sostituito' : ' caricato') + ' sulla scheda.');
+      }
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  };
+
+  $('bAll').onclick = async function () {
+    if (busy) { return; }
+    busy = true;
+    try {
+      const imgs = files.filter(function (x) { return !x.dir && isBmp(x.name); });
+      $('preview').style.display = 'block';
+      for (let i = 0; i < imgs.length; i++) {
+        status('Scarico ' + imgs[i].name + ' (' + (i + 1) + '/' + imgs.length + ')...');
+        bar(0);
+        const data = await board.read(imgs[i].path, imgs[i].size, bar);
+        save(imgs[i].name, data, 'image/bmp');
+        await new Promise(function (r) { setTimeout(r, 400); });
+      }
+      bar(1);
+      status('Tutte le immagini salvate.');
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  };
+
+  $('bRefresh').onclick = async function () {
+    if (busy) { return; }
+    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+  };
+
+  $('bRestart').onclick = async function () {
+    try { await board.restart(); } catch (e) { log('restart: ' + e.message); }
+    status('Scheda riavviata: sul display torna il menu.');
+    try { await board.dev.close(); } catch (e) { }
+    setConnected(false);
+  };
+
+  $('bConnect').onclick = async function () {
+    try {
+      status('Scegli la Sensei nell\'elenco...');
+      const dev = await navigator.usb.requestDevice({ filters: [] });
+      log('device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
+      board = await openBoard(dev, log);
+      status('Fermo il programma sulla scheda...');
+      await board.enterRaw();
+      setConnected(true);
+      await refresh();
+    } catch (e) {
+      status('Errore: ' + e.message);
+      log('error: ' + e.name + ': ' + e.message);
+      setConnected(false);
+    }
+  };
+
+  // app installabile: il service worker serve solo da un indirizzo https (da file locale non parte)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(function (e) { log('sw: ' + e.message); });
+  }
+
+  if (navigator.usb) {
+    navigator.usb.addEventListener('disconnect', function () {
+      status('Scheda scollegata.');
+      setConnected(false);
+    });
+  }
+})();
+</script>
+</body>
+</html>
