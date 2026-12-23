@@ -96,3 +96,7 @@ Si caricano su GitHub i file cambiati e si aspetta che Pages li pubblichi (qualc
 ## Firmware e app per la scheda
 
 Il firmware ricompilato, le app per la scheda (menu, giochi, File, Livello, Angolo, Luxmetro, Mouse USB e altre) e lo script di compilazione stanno nell'altro repository: <!-- QUI il collegamento al repository del firmware, quando ha un nome -->
+
+## Autore e licenza
+
+Realizzato da Flavio Scutti, 2026. Rilasciato con licenza [MIT](LICENSE): puoi usarlo, copiarlo, modificarlo e ridistribuirlo, mantenendo l'avviso di copyright.
