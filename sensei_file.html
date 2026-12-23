@@ -70,11 +70,11 @@
 </div>
 <div id="status"></div>
 <div class="tabs">
-  <button id="tFile" class="tab" data-t="tfile"></button>
-  <button id="tImg" class="tab on" data-t="timg"></button>
+  <button id="tFile" class="tab on" data-t="tfile"></button>
+  <button id="tImg" class="tab" data-t="timg"></button>
 </div>
 
-<div id="pImg">
+<div id="pImg" style="display:none">
   <div class="row"><button id="bAll" data-t="saveall" disabled></button></div>
   <div id="preview">
     <canvas id="pimg" width="240" height="240"></canvas>
@@ -84,7 +84,7 @@
   <div id="listImg"></div>
 </div>
 
-<div id="pFile" style="display:none">
+<div id="pFile">
   <div class="row">
     <button id="bUp" data-t="upload" disabled></button>
     <button id="bBack" data-t="back" disabled></button>
@@ -386,9 +386,13 @@ async function openBoard(dev, log) {
     $('tFile').className = 'tab' + (img ? '' : ' on');
     inFile = !img;
     if (img) { pHide(); }
+    try { localStorage.setItem('senseiFileTab', img ? 'img' : 'file'); } catch (e) { }
   }
   $('tImg').onclick = function () { tab(true); };
   $('tFile').onclick = function () { tab(false); };
+  let ultima = '';
+  try { ultima = localStorage.getItem('senseiFileTab') || ''; } catch (e) { }
+  tab(ultima === 'img');
 
   // draws a 24-bit BMP on the canvas
   function drawBmp(canvas, data) {
