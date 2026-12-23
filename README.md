@@ -96,3 +96,7 @@ Upload the changed files to GitHub and wait for Pages to publish them (a few min
 ## Firmware and board apps
 
 The recompiled firmware, the apps for the board (menu, games, File, Level, Angle, Luxmeter, USB Mouse and others) and the build script are in the other repository: <!-- HERE the link to the firmware repository, once it has a name -->
+
+## Author and license
+
+Created by Flavio Scutti, 2026. Released under the [MIT License](LICENSE): you can use, copy, modify and redistribute it, keeping the copyright notice.
