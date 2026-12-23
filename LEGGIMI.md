@@ -71,6 +71,21 @@ Salvala come docs/installa.png e togli i segni di commento dalla riga qui sotto.
 
 Per eliminare, premi **Elimina** e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Se non lo premi entro 4 secondi l'eliminazione si annulla.
 
+## Schede compatibili
+
+**Provata:** Melopero Sensei.
+
+**Dovrebbe funzionare (non provata):** schede con MicroPython e USB seriale nativa, per esempio Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W, altre schede RP2040 e RP2350 con MicroPython (XIAO RP2040, Waveshare RP2040-Zero), ESP32-S2 e S3 con la porta USB nativa.
+
+**Requisiti:**
+
+- MicroPython, non CircuitPython.
+- USB seriale nativa. Le schede con chip ponte (CH340, CP2102, FTDI) non vengono riconosciute.
+- Comandi standard di MicroPython (`os`, `binascii`) e RAM sufficiente per pezzi da 2 KB.
+- Chrome su Android, o un browser con WebUSB.
+
+Se la provi su un'altra scheda, fammelo sapere e la aggiungo a quelle provate.
+
 ## Da sapere
 
 - Quando ti connetti, l'app ferma il programma che sta girando sulla scheda (come fa Thonny), perche deve parlare con l'interprete. Per tornare al menu usa **Riavvia la scheda**, oppure il tasto RS.
