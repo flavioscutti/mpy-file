@@ -71,6 +71,21 @@ Save it as docs/installa.png and remove the comment marks around the line below.
 
 To delete, press **Elimina** (Delete) and then the same button again when it reads **Confermi?** (Confirm?). If you do not press it within 4 seconds the deletion is cancelled.
 
+## Compatible boards
+
+**Tested:** Melopero Sensei.
+
+**Should work (not tested):** boards with MicroPython and native USB serial, for example Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W, other RP2040 and RP2350 boards with MicroPython (XIAO RP2040, Waveshare RP2040-Zero), ESP32-S2 and S3 using the native USB port.
+
+**Requirements:**
+
+- MicroPython, not CircuitPython.
+- Native USB serial. Boards with a USB-serial bridge chip (CH340, CP2102, FTDI) are not recognised.
+- Standard MicroPython commands (`os`, `binascii`) and enough RAM for 2 KB chunks.
+- Chrome on Android, or a browser with WebUSB.
+
+If you try it on another board, let me know and I will add it to the tested ones.
+
 ## Good to know
 
 - When you connect, the app stops the program running on the board (as Thonny does), because it has to talk to the interpreter. To get back to the menu use **Riavvia la scheda**, or the RS button.
