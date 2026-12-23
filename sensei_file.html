@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="it">
+<!-- Sensei File - Flavio Scutti, 2026 - MIT License (see LICENSE) -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -45,25 +46,36 @@
   .tabs { display: flex; gap: 8px; margin: 12px 0; }
   .tab { flex: 1; }
   .tab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #bLang { min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; }
+  #langBox { display: none; margin: 8px 0 0 0; }
+  #langBox button.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
 </style>
 </head>
 <body>
-<h1>Sensei File</h1>
-<div class="sub">I file della scheda Sensei, via USB.</div>
+<div class="top">
+  <h1>Sensei File</h1>
+  <button id="bLang" aria-label="Language"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+</div>
+<div class="row" id="langBox">
+  <button data-l="en">English</button>
+  <button data-l="it">Italiano</button>
+</div>
+<div class="sub" data-t="sub"></div>
 
 <div class="row">
-  <button id="bConnect" class="main">Connetti</button>
-  <button id="bRefresh" disabled>Aggiorna</button>
-  <button id="bRestart" disabled>Riavvia la scheda</button>
+  <button id="bConnect" class="main" data-t="connect"></button>
+  <button id="bRefresh" data-t="refresh" disabled></button>
+  <button id="bRestart" data-t="restart" disabled></button>
 </div>
 <div id="status"></div>
 <div class="tabs">
-  <button id="tImg" class="tab on">Immagini</button>
-  <button id="tFile" class="tab">File</button>
+  <button id="tFile" class="tab" data-t="tfile"></button>
+  <button id="tImg" class="tab on" data-t="timg"></button>
 </div>
 
 <div id="pImg">
-  <div class="row"><button id="bAll" disabled>Salva tutte</button></div>
+  <div class="row"><button id="bAll" data-t="saveall" disabled></button></div>
   <div id="preview">
     <canvas id="pimg" width="240" height="240"></canvas>
     <div class="bar"><div></div></div>
@@ -74,8 +86,8 @@
 
 <div id="pFile" style="display:none">
   <div class="row">
-    <button id="bUp" disabled>Upload</button>
-    <button id="bBack" disabled>Indietro</button>
+    <button id="bUp" data-t="upload" disabled></button>
+    <button id="bBack" data-t="back" disabled></button>
     <input type="file" id="fUp" multiple style="display:none">
   </div>
   <div class="sub" id="cwd"></div>
@@ -83,7 +95,7 @@
 </div>
 
 <div id="panel">
-  <div class="riga"><span id="pname"></span><button id="pclose">Chiudi</button></div>
+  <div class="riga"><span id="pname"></span><button id="pclose" data-t="close"></button></div>
   <div class="bar"><div></div></div>
 </div>
 
@@ -193,7 +205,7 @@ function pathOk(p) {
 // files and folders inside folder dir ('' = root); the folders have dir: true
 Board.prototype.list = async function (dir) {
   dir = dir || '';
-  if (dir !== '' && !pathOk(dir)) { throw new Error('nome non valido'); }
+  if (dir !== '' && !pathOk(dir)) { throw new Error('invalid name'); }
   const r = await this.exec("import os\np='" + dir + "'\nfor n in sorted(os.listdir(p) if p else os.listdir()):\n s=os.stat((p+'/' if p else '')+n)\n print(n,s[6],(s[0]&0x4000)>>14)\n");
   if (r.err) { throw new Error(r.err); }
   const files = [];
@@ -201,13 +213,13 @@ Board.prototype.list = async function (dir) {
   new TextDecoder().decode(r.out).split('\n').forEach(function (l) {
     const m = /^(.+) (\d+) ([01])\s*$/.exec(l.replace(/\r/g, ''));
     if (!m) { return; }
-    if (!NAME_OK.test(m[1])) { log('nome non gestito: ' + m[1]); return; }
+    if (!NAME_OK.test(m[1])) { log('name not handled: ' + m[1]); return; }
     files.push({ name: m[1], path: (dir ? dir + '/' : '') + m[1], size: parseInt(m[2], 10), dir: m[3] === '1' });
   });
   return files;
 };
 Board.prototype.read = async function (path, size, onFrac) {
-  if (!pathOk(path)) { throw new Error('nome non valido'); }
+  if (!pathOk(path)) { throw new Error('invalid name'); }
   const code = "import binascii\nf=open('" + path + "','rb')\nwhile 1:\n b=f.read(768)\n if not b:break\n print(binascii.b2a_base64(b).decode(),end='')\nf.close()\n";
   const r = await this.exec(code, function (n) { if (onFrac && size) { onFrac(Math.min(1, n * 0.75 / size)); } }, 900000);
   if (r.err) { throw new Error(r.err); }
@@ -215,12 +227,12 @@ Board.prototype.read = async function (path, size, onFrac) {
   const bin = atob(txt);
   const data = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) { data[i] = bin.charCodeAt(i); }
-  if (data.length !== size) { throw new Error('dimensione diversa: ricevuti ' + data.length + ', attesi ' + size); }
+  if (data.length !== size) { throw new Error('size mismatch: received ' + data.length + ', expected ' + size); }
   return data;
 };
 // write a file on the board: chunks of 2048 bytes, each one appended in its own run
 Board.prototype.put = async function (path, data, onFrac) {
-  if (!pathOk(path)) { throw new Error('nome non valido: ' + path); }
+  if (!pathOk(path)) { throw new Error('invalid name: ' + path); }
   if (data.length === 0) {
     const r0 = await this.exec("f=open('" + path + "','wb')\nf.close()\n");
     if (r0.err) { throw new Error(r0.err); }
@@ -239,7 +251,7 @@ Board.prototype.put = async function (path, data, onFrac) {
 };
 // delete a file, or a folder with everything inside
 Board.prototype.remove = async function (path) {
-  if (!pathOk(path)) { throw new Error('nome non valido'); }
+  if (!pathOk(path)) { throw new Error('invalid name'); }
   const r = await this.exec("import os\ndef r(p):\n if os.stat(p)[0]&0x4000:\n  for x in os.listdir(p):r(p+'/'+x)\n  os.rmdir(p)\n else:os.remove(p)\nr('" + path + "')\n");
   if (r.err) { throw new Error(r.err); }
 };
@@ -289,6 +301,49 @@ async function openBoard(dev, log) {
   function bar(f) { Array.prototype.forEach.call(document.querySelectorAll('.bar'), function (b) { b.firstChild.style.width = Math.round(f * 100) + '%'; }); }
   function isBmp(name) { return /\.bmp$/i.test(name); }
 
+  // ---- language: English or Italian, chosen with the gear button; the choice is remembered on this phone
+  const I = {
+    en: {
+      sub: 'The files of the Sensei board, over USB.', connect: 'Connect', refresh: 'Refresh', restart: 'Restart the board',
+      timg: 'Images', tfile: 'Files', saveall: 'Save all', upload: 'Upload', back: 'Back', close: 'Close',
+      view: 'View', save: 'Save', open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
+      noimg: 'No .bmp images on the board.', emptydir: 'Empty folder.', nofiles: 'No files on the board.',
+      connected: 'Connected. {0} items in /{1}.', connectedroot: 'Connected. {0} items on the board.',
+      reading: 'Reading the file list...', dl: 'Downloading {0}...', saved: '{0} saved.', downloaded: '{0} downloaded.',
+      pdl: 'Downloading {0}', psaved: '{0} saved', pdel: 'Deleting {0}', pdeleted: '{0} deleted',
+      pup: 'Uploading {0}', preplaced: '{0} replaced', puploaded: '{0} uploaded',
+      sizebad: '{0}: size on the board differs from the size sent', err: 'Error: ', allsaved: 'All images saved.',
+      restarted: 'Board restarted: the menu is back on the display.', pick: 'Pick the Sensei in the list...',
+      stopping: 'Stopping the program on the board...', gone: 'Board disconnected.',
+      nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
+      notbmp: 'not a BMP file', bmpfmt: 'BMP format not supported', bmpshort: 'incomplete BMP file'
+    },
+    it: {
+      sub: 'I file della scheda Sensei, via USB.', connect: 'Connetti', refresh: 'Aggiorna', restart: 'Riavvia la scheda',
+      timg: 'Immagini', tfile: 'File', saveall: 'Salva tutte', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
+      view: 'View', save: 'Salva', open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
+      noimg: 'Nessuna immagine .bmp sulla scheda.', emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
+      connected: 'Connesso. {0} voci in /{1}.', connectedroot: 'Connesso. {0} voci sulla scheda.',
+      reading: 'Leggo l\'elenco dei file...', dl: 'Scarico {0}...', saved: '{0} salvato.', downloaded: '{0} scaricato.',
+      pdl: 'Scarico {0}', psaved: '{0} salvato', pdel: 'Elimino {0}', pdeleted: '{0} eliminato',
+      pup: 'Carico {0}', preplaced: '{0} sostituito', puploaded: '{0} caricato',
+      sizebad: '{0}: dimensione sulla scheda diversa da quella inviata', err: 'Errore: ', allsaved: 'Tutte le immagini salvate.',
+      restarted: 'Scheda riavviata: sul display torna il menu.', pick: 'Scegli la Sensei nell\'elenco...',
+      stopping: 'Fermo il programma sulla scheda...', gone: 'Scheda scollegata.',
+      nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
+      notbmp: 'non e un file BMP', bmpfmt: 'formato BMP non gestito', bmpshort: 'file BMP incompleto'
+    }
+  };
+  let lang = 'en';
+  try { lang = localStorage.getItem('senseiFileLang') || ''; } catch (e) { }
+  if (lang !== 'it' && lang !== 'en') { lang = (navigator.language || '').toLowerCase().indexOf('it') === 0 ? 'it' : 'en'; }
+  function tr(k, a, b) { return I[lang][k].replace('{0}', a).replace('{1}', b); }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = tr(el.getAttribute('data-t')); });
+    Array.prototype.forEach.call(document.querySelectorAll('#langBox button'), function (b) { b.className = b.getAttribute('data-l') === lang ? 'on' : ''; });
+  }
+
   let inFile = false;   // la tab File e aperta: le operazioni mostrano il pannello in basso
   // pannello in basso: nome del file, barra ed esito; resta finche non lo chiudi o parte un'altra operazione
   function pan(txt, f) {
@@ -308,7 +363,7 @@ async function openBoard(dev, log) {
   let board = null, files = [], entries = [], cwd = '', current = null, busy = false;
 
   if (!window.isSecureContext || !navigator.usb) {
-    status('WebUSB non e disponibile qui. Apri questo file con Chrome su Android, non dentro un\'altra app.');
+    status(tr('nousb'));
     log('secure context: ' + window.isSecureContext + ', navigator.usb: ' + !!navigator.usb);
     $('bConnect').disabled = true;
   }
@@ -337,12 +392,12 @@ async function openBoard(dev, log) {
 
   // draws a 24-bit BMP on the canvas
   function drawBmp(canvas, data) {
-    if (data.length < 54 || data[0] !== 66 || data[1] !== 77) { throw new Error('non e un file BMP'); }
+    if (data.length < 54 || data[0] !== 66 || data[1] !== 77) { throw new Error(tr('notbmp')); }
     const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const off = dv.getUint32(10, true), w = dv.getInt32(18, true), h0 = dv.getInt32(22, true), bpp = dv.getUint16(28, true);
-    if (bpp !== 24 || w <= 0 || w > 2048 || h0 === 0 || Math.abs(h0) > 2048) { throw new Error('formato BMP non gestito'); }
+    if (bpp !== 24 || w <= 0 || w > 2048 || h0 === 0 || Math.abs(h0) > 2048) { throw new Error(tr('bmpfmt')); }
     const h = Math.abs(h0), rb = ((w * 3 + 3) >> 2) << 2;
-    if (off + rb * h > data.length) { throw new Error('file BMP incompleto'); }
+    if (off + rb * h > data.length) { throw new Error(tr('bmpshort')); }
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(w, h), px = img.data;
@@ -364,12 +419,12 @@ async function openBoard(dev, log) {
 
   // first tap asks, second tap on the same button deletes the file from the board
   function delButton(f) {
-    const bd = document.createElement('button'); bd.textContent = 'Elimina'; bd.className = 'del';
+    const bd = document.createElement('button'); bd.textContent = tr('del'); bd.className = 'del';
     let ask = null;
     bd.onclick = function () {
       if (!ask) {
-        bd.textContent = 'Confermi?'; bd.className = 'del ask';
-        ask = setTimeout(function () { ask = null; bd.textContent = 'Elimina'; bd.className = 'del'; }, 4000);
+        bd.textContent = tr('confirm'); bd.className = 'del ask';
+        ask = setTimeout(function () { ask = null; bd.textContent = tr('del'); bd.className = 'del'; }, 4000);
         return;
       }
       clearTimeout(ask); ask = null;
@@ -381,7 +436,7 @@ async function openBoard(dev, log) {
   function makeRow(f, buttons) {
     const row = document.createElement('div'); row.className = 'file' + (current && current.name === f.name ? ' sel' : '');
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = f.name + (f.dir ? '/' : '');
-    const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? 'cartella' : fmt(f.size);
+    const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? tr('folder') : fmt(f.size);
     const info = document.createElement('div'); info.className = 'info';
     const btns = document.createElement('div'); btns.className = 'btns';
     info.appendChild(nm); info.appendChild(sz);
@@ -403,33 +458,33 @@ async function openBoard(dev, log) {
       f.row = null;
       if (!f.dir && isBmp(f.name)) {
         nimg++;
-        f.row = makeRow(f, [btn('View', function () { get(f, false); }), btn('Salva', function () { get(f, true); }), delButton(f)]);
+        f.row = makeRow(f, [btn(tr('view'), function () { get(f, false); }), btn(tr('save'), function () { get(f, true); }), delButton(f)]);
         li.appendChild(f.row);
       }
     });
     // tab File: tutto quello che c'e nella cartella aperta
     entries.forEach(function (f) {
       if (f.dir) {
-        lf.appendChild(makeRow(f, [btn('Apri', function () { openDir(f.path); }), delButton(f)]));
+        lf.appendChild(makeRow(f, [btn(tr('open'), function () { openDir(f.path); }), delButton(f)]));
       } else {
-        lf.appendChild(makeRow(f, [btn('Scarica', function () { download(f); }), delButton(f)]));
+        lf.appendChild(makeRow(f, [btn(tr('download'), function () { download(f); }), delButton(f)]));
       }
     });
-    if (!nimg) { li.textContent = 'Nessuna immagine .bmp sulla scheda.'; }
-    if (!entries.length) { lf.textContent = cwd ? 'Cartella vuota.' : 'Nessun file sulla scheda.'; }
+    if (!nimg) { li.textContent = tr('noimg'); }
+    if (!entries.length) { lf.textContent = cwd ? tr('emptydir') : tr('nofiles'); }
     $('cwd').textContent = '/' + cwd;
     $('bBack').disabled = !board || cwd === '';
-    status('Connesso. ' + entries.length + (cwd ? ' voci in /' + cwd + '.' : ' voci sulla scheda.'));
+    status(cwd ? tr('connected', entries.length, cwd) : tr('connectedroot', entries.length));
   }
 
   async function openDir(path) {
     if (busy) { return; }
     cwd = path;
-    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+    try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   }
 
   async function refresh() {
-    status('Leggo l\'elenco dei file...');
+    status(tr('reading'));
     files = await board.list('');
     entries = files;
     if (cwd) {
@@ -462,7 +517,7 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     busy = true;
     try {
-      status('Scarico ' + f.name + '...');
+      status(tr('dl', f.name));
       mark(f.name);
       $('preview').style.display = 'block';
       bar(0);
@@ -473,9 +528,9 @@ async function openBoard(dev, log) {
       drawBmp($('pimg'), data);
       $('pcap').textContent = f.name;
       placeRow(f);
-      status(doSave ? f.name + ' salvato.' : f.name + ' scaricato.');
+      status(doSave ? tr('saved', f.name) : tr('downloaded', f.name));
     } catch (e) {
-      status('Errore: ' + e.message);
+      status(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -485,13 +540,13 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     busy = true;
     try {
-      pan('Scarico ' + f.name, 0);
+      pan(tr('pdl', f.name), 0);
       const data = await board.read(f.path, f.size, pbar);
       pbar(1);
       save(f.name, data);
-      pan(f.name + ' salvato', 1);
+      pan(tr('psaved', f.name), 1);
     } catch (e) {
-      pan('Errore: ' + e.message);
+      pan(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -501,14 +556,14 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     busy = true;
     try {
-      pan('Elimino ' + f.path, 0);
+      pan(tr('pdel', f.path), 0);
       await board.remove(f.path);
       if (current && current.name === f.name) { current = null; $('preview').style.display = 'none'; }
       busy = false;
       await refresh();
-      pan(f.path + ' eliminato', 1);
+      pan(tr('pdeleted', f.path), 1);
     } catch (e) {
-      pan('Errore: ' + e.message);
+      pan(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -519,7 +574,7 @@ async function openBoard(dev, log) {
     if (busy || cwd === '') { return; }
     const k = cwd.lastIndexOf('/');
     cwd = k < 0 ? '' : cwd.substring(0, k);
-    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+    try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   };
 
   $('bUp').onclick = function () { if (!busy) { $('fUp').click(); } };
@@ -532,7 +587,7 @@ async function openBoard(dev, log) {
       for (let i = 0; i < list.length; i++) {
         const fl = list[i];
         const old = entries.some(function (x) { return x.name === fl.name; });
-        pan('Carico ' + fl.name + (list.length > 1 ? ' (' + (i + 1) + '/' + list.length + ')' : ''), 0);
+        pan(tr('pup', fl.name) + (list.length > 1 ? ' (' + (i + 1) + '/' + list.length + ')' : ''), 0);
         const data = new Uint8Array(await fl.arrayBuffer());
         await board.put((cwd ? cwd + '/' : '') + fl.name, data, pbar);
         pbar(1);
@@ -540,11 +595,11 @@ async function openBoard(dev, log) {
         await refresh();
         busy = true;
         const g = entries.filter(function (x) { return x.name === fl.name; })[0];
-        if (!g || g.size !== data.length) { throw new Error(fl.name + ': dimensione sulla scheda diversa da quella inviata'); }
-        pan(fl.name + (old ? ' sostituito' : ' caricato'), 1);
+        if (!g || g.size !== data.length) { throw new Error(tr('sizebad', fl.name)); }
+        pan(old ? tr('preplaced', fl.name) : tr('puploaded', fl.name), 1);
       }
     } catch (e) {
-      pan('Errore: ' + e.message);
+      pan(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -557,16 +612,16 @@ async function openBoard(dev, log) {
       const imgs = files.filter(function (x) { return !x.dir && isBmp(x.name); });
       $('preview').style.display = 'block';
       for (let i = 0; i < imgs.length; i++) {
-        status('Scarico ' + imgs[i].name + ' (' + (i + 1) + '/' + imgs.length + ')...');
+        status(tr('dl', imgs[i].name) + ' (' + (i + 1) + '/' + imgs.length + ')');
         bar(0);
         const data = await board.read(imgs[i].path, imgs[i].size, bar);
         save(imgs[i].name, data, 'image/bmp');
         await new Promise(function (r) { setTimeout(r, 400); });
       }
       bar(1);
-      status('Tutte le immagini salvate.');
+      status(tr('allsaved'));
     } catch (e) {
-      status('Errore: ' + e.message);
+      status(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -574,32 +629,45 @@ async function openBoard(dev, log) {
 
   $('bRefresh').onclick = async function () {
     if (busy) { return; }
-    try { await refresh(); } catch (e) { status('Errore: ' + e.message); log('error: ' + e.message); }
+    try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   };
 
   $('bRestart').onclick = async function () {
     try { await board.restart(); } catch (e) { log('restart: ' + e.message); }
-    status('Scheda riavviata: sul display torna il menu.');
+    status(tr('restarted'));
     try { await board.dev.close(); } catch (e) { }
     setConnected(false);
   };
 
   $('bConnect').onclick = async function () {
     try {
-      status('Scegli la Sensei nell\'elenco...');
+      status(tr('pick'));
       const dev = await navigator.usb.requestDevice({ filters: [] });
       log('device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
       board = await openBoard(dev, log);
-      status('Fermo il programma sulla scheda...');
+      status(tr('stopping'));
       await board.enterRaw();
       setConnected(true);
       await refresh();
     } catch (e) {
-      status('Errore: ' + e.message);
+      status(tr('err') + e.message);
       log('error: ' + e.name + ': ' + e.message);
       setConnected(false);
     }
   };
+
+  // gear: choose the language
+  $('bLang').onclick = function () { const b = $('langBox'); b.style.display = b.style.display === 'flex' ? 'none' : 'flex'; };
+  Array.prototype.forEach.call(document.querySelectorAll('#langBox button'), function (b) {
+    b.onclick = function () {
+      lang = b.getAttribute('data-l');
+      try { localStorage.setItem('senseiFileLang', lang); } catch (e) { }
+      applyLang();
+      if (board) { showList(); } else { status(''); }
+      $('langBox').style.display = 'none';
+    };
+  });
+  applyLang();
 
   // app installabile: il service worker serve solo da un indirizzo https (da file locale non parte)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -608,7 +676,7 @@ async function openBoard(dev, log) {
 
   if (navigator.usb) {
     navigator.usb.addEventListener('disconnect', function () {
-      status('Scheda scollegata.');
+      status(tr('gone'));
       setConnected(false);
     });
   }
