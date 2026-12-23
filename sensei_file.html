@@ -23,6 +23,10 @@
   #status { margin-bottom: 12px; min-height: 22px; }
   .bar { height: 6px; background: #21262d; border-radius: 3px; margin-top: 8px; overflow: hidden; }
   .bar div { height: 100%; width: 0; background: #D15D18; }
+  #panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #161b22; border-top: 1px solid #30363d; padding: 12px 16px 16px; }
+  #panel .riga { display: flex; align-items: center; gap: 12px; }
+  #pname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.pan { padding-bottom: 110px; }
   .file { padding: 8px 8px 10px 8px; border-bottom: 1px solid #21262d; border-radius: 6px; }
   .file.sel { background: #2d333b; }
   .file.sel .size { color: #e6edf3; }
@@ -74,9 +78,13 @@
     <button id="bBack" disabled>Indietro</button>
     <input type="file" id="fUp" multiple style="display:none">
   </div>
-  <div class="bar"><div></div></div>
   <div class="sub" id="cwd"></div>
   <div id="listFile"></div>
+</div>
+
+<div id="panel">
+  <div class="riga"><span id="pname"></span><button id="pclose">Chiudi</button></div>
+  <div class="bar"><div></div></div>
 </div>
 
 <div id="log"></div>
@@ -281,6 +289,22 @@ async function openBoard(dev, log) {
   function bar(f) { Array.prototype.forEach.call(document.querySelectorAll('.bar'), function (b) { b.firstChild.style.width = Math.round(f * 100) + '%'; }); }
   function isBmp(name) { return /\.bmp$/i.test(name); }
 
+  let inFile = false;   // la tab File e aperta: le operazioni mostrano il pannello in basso
+  // pannello in basso: nome del file, barra ed esito; resta finche non lo chiudi o parte un'altra operazione
+  function pan(txt, f) {
+    if (!inFile) { status(txt); if (f !== undefined) { bar(f); } return; }
+    $('panel').style.display = 'block';
+    document.body.classList.add('pan');
+    $('pname').textContent = txt;
+    if (f !== undefined) { pbar(f); }
+  }
+  function pbar(f) {
+    if (!inFile) { bar(f); return; }
+    $('panel').querySelector('.bar div').style.width = Math.round(f * 100) + '%';
+  }
+  function pHide() { $('panel').style.display = 'none'; document.body.classList.remove('pan'); }
+  $('pclose').onclick = pHide;
+
   let board = null, files = [], entries = [], cwd = '', current = null, busy = false;
 
   if (!window.isSecureContext || !navigator.usb) {
@@ -305,6 +329,8 @@ async function openBoard(dev, log) {
     $('pFile').style.display = img ? 'none' : 'block';
     $('tImg').className = 'tab' + (img ? ' on' : '');
     $('tFile').className = 'tab' + (img ? '' : ' on');
+    inFile = !img;
+    if (img) { pHide(); }
   }
   $('tImg').onclick = function () { tab(true); };
   $('tFile').onclick = function () { tab(false); };
@@ -459,14 +485,13 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     busy = true;
     try {
-      status('Scarico ' + f.name + '...');
-      bar(0);
-      const data = await board.read(f.path, f.size, bar);
-      bar(1);
+      pan('Scarico ' + f.name, 0);
+      const data = await board.read(f.path, f.size, pbar);
+      pbar(1);
       save(f.name, data);
-      status(f.name + ' salvato.');
+      pan(f.name + ' salvato', 1);
     } catch (e) {
-      status('Errore: ' + e.message);
+      pan('Errore: ' + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -476,14 +501,14 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     busy = true;
     try {
-      status('Elimino ' + f.path + ' dalla scheda...');
+      pan('Elimino ' + f.path, 0);
       await board.remove(f.path);
       if (current && current.name === f.name) { current = null; $('preview').style.display = 'none'; }
       busy = false;
       await refresh();
-      status(f.path + ' eliminato dalla scheda.');
+      pan(f.path + ' eliminato', 1);
     } catch (e) {
-      status('Errore: ' + e.message);
+      pan('Errore: ' + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -507,20 +532,19 @@ async function openBoard(dev, log) {
       for (let i = 0; i < list.length; i++) {
         const fl = list[i];
         const old = entries.some(function (x) { return x.name === fl.name; });
-        status('Carico ' + fl.name + ' (' + (i + 1) + '/' + list.length + ')...');
-        bar(0);
+        pan('Carico ' + fl.name + (list.length > 1 ? ' (' + (i + 1) + '/' + list.length + ')' : ''), 0);
         const data = new Uint8Array(await fl.arrayBuffer());
-        await board.put((cwd ? cwd + '/' : '') + fl.name, data, bar);
-        bar(1);
+        await board.put((cwd ? cwd + '/' : '') + fl.name, data, pbar);
+        pbar(1);
         busy = false;
         await refresh();
         busy = true;
         const g = entries.filter(function (x) { return x.name === fl.name; })[0];
         if (!g || g.size !== data.length) { throw new Error(fl.name + ': dimensione sulla scheda diversa da quella inviata'); }
-        status(fl.name + (old ? ' sostituito' : ' caricato') + ' sulla scheda.');
+        pan(fl.name + (old ? ' sostituito' : ' caricato'), 1);
       }
     } catch (e) {
-      status('Errore: ' + e.message);
+      pan('Errore: ' + e.message);
       log('error: ' + e.message);
     }
     busy = false;
