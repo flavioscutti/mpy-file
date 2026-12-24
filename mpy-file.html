@@ -47,11 +47,10 @@
   #preview .cap { font-family: ui-monospace, Menlo, Consolas, monospace; }
   #editor { display: none; margin: 4px 0 12px 0; padding: 8px 0 10px 0; border-bottom: 1px solid #30363d; }
   #edtitle { display: block; margin-bottom: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-  #cbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-  #cbar button { min-height: 40px; padding: 0 12px; font-size: 15px; }
-  #cbgo { display: flex; gap: 8px; align-items: center; }
-  @media (max-width: 600px) { #cbgo { flex-basis: 100%; } }
-  #cbline { width: 72px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 16px; }
+  #cbar { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  #cbar button { min-height: 40px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
+  #cbgo { display: contents; }
+  #cbline { width: 52px; min-width: 0; padding: 0 6px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 16px; }
   #cbmsg { min-height: 22px; margin-bottom: 6px; font-size: 14px; color: #8b949e; }
   #cbmsg.ok { color: #3fb950; }
   #cbmsg.warn { color: #d29922; }
@@ -120,11 +119,11 @@
 </div>
 
 <div id="pEd" style="display:none">
-  <div class="row">
-    <button id="edOpen" data-t="open"></button>
-    <input type="file" id="fOpen" accept=".py,.cfg" style="display:none">
+  <div id="edtabs">
+    <button id="edOpen" class="white dtab" data-t="open"></button>
+    <span id="edlist" style="display: contents"></span>
   </div>
-  <div id="edtabs"></div>
+  <input type="file" id="fOpen" style="display:none">
   <div id="noed" class="sub" data-t="noed"></div>
   <div id="editor">
     <span id="edtitle"></span>
@@ -593,7 +592,7 @@ async function openBoard(dev, log) {
   const I = {
     en: {
       sub: 'The files of the board, over USB.', connect: 'Connect', disconnect: 'Disconnect', closed: 'Disconnected.', refresh: 'Refresh', restart: 'Restart',
-      tfile: 'Files', tfw: 'Firmware', ted: 'Editor', noed: 'No file open. Press Open here, or on a .py or .cfg file in the Files tab.', orb: 'Board', device: 'Device', devsaved: '{0} saved.', badtype: 'Only .py and .cfg files can be opened here.', nobd: 'The board is not connected. Press Connect first.', upload: 'Upload', back: 'Back', close: 'Close',
+      tfile: 'Files', tfw: 'Firmware', ted: 'Editor', noed: 'No file open. Press Open here, or on a file in the Files tab.', orb: 'Board', device: 'Device', devsaved: '{0} saved.', nobd: 'The board is not connected. Press Connect first.', upload: 'Upload', back: 'Back', close: 'Close',
       open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
       emptydir: 'Empty folder.', nofiles: 'No files on the board.',
       connected: 'Connected. {0} items in /{1}.', connectedroot: 'Connected. {0} items on the board.',
@@ -606,7 +605,7 @@ async function openBoard(dev, log) {
       nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
       portbusy: 'The port cannot be opened. If another program uses it (Thonny, picocom), close it and try again.',
       author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line', cbrow: 'line',
-      toolarge: 'This file is too large to edit here ({0}).', nottext: 'This file is not UTF-8 text.',
+      nottext: 'This file is not UTF-8 text.',
       nolines: 'No lines to comment out', commented1: 'Commented out 1 line', commentedn: 'Commented out {0} lines', uncomm1: 'Removed 1 comment', uncommn: 'Removed {0} comments',
       nouncl: 'No comment to remove in the chosen lines', lineask: 'Write the line number', lineof: 'Line {0} of {1}', linesn: 'The file has {0} lines',
       bootout: 'Disconnect', bootleft: 'The board restarts in normal mode. Press Connect to go back to the files.',
@@ -622,7 +621,7 @@ async function openBoard(dev, log) {
     },
     it: {
       sub: 'I file della scheda, via USB.', connect: 'Connetti', disconnect: 'Disconnetti', closed: 'Disconnesso.', refresh: 'Aggiorna', restart: 'Riavvia',
-      tfile: 'File', tfw: 'Firmware', ted: 'Editor', noed: 'Nessun file aperto. Premi Apri qui, oppure su un file .py o .cfg nella tab File.', orb: 'Scheda', device: 'Dispositivo', devsaved: '{0} salvato.', badtype: 'Qui si aprono solo file .py e .cfg.', nobd: 'La scheda non e collegata. Premi Connetti.', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
+      tfile: 'File', tfw: 'Firmware', ted: 'Editor', noed: 'Nessun file aperto. Premi Apri qui, oppure su un file nella tab File.', orb: 'Scheda', device: 'Dispositivo', devsaved: '{0} salvato.', nobd: 'La scheda non e collegata. Premi Connetti.', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
       open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
       emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
       connected: 'Connesso. {0} voci in /{1}.', connectedroot: 'Connesso. {0} voci sulla scheda.',
@@ -635,7 +634,7 @@ async function openBoard(dev, log) {
       nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
       portbusy: 'La porta non si apre. Se la usa un altro programma (Thonny, picocom) chiudilo e riprova.',
       author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga', cbrow: 'riga',
-      toolarge: 'Il file e troppo grande per modificarlo qui ({0}).', nottext: 'Il file non e un testo UTF-8.',
+      nottext: 'Il file non e un testo UTF-8.',
       nolines: 'Nessuna riga da mettere in commento', commented1: 'Messa in commento 1 riga', commentedn: 'Messe in commento {0} righe', uncomm1: 'Tolto 1 commento', uncommn: 'Tolti {0} commenti',
       nouncl: 'Nelle righe scelte non c\'e nessun commento da togliere', lineask: 'Scrivi il numero della riga', lineof: 'Riga {0} di {1}', linesn: 'Il file ha {0} righe',
       bootout: 'Disconnetti', bootleft: 'La scheda riparte in modo normale. Premi Connetti per tornare ai file.',
@@ -806,7 +805,7 @@ async function openBoard(dev, log) {
         });
         f.row = makeRow(f, [f.bo, btn(tr('download'), function () { download(f); }), delButton(f)]);
         lf.appendChild(f.row);
-      } else if (TEXT_RE.test(f.name)) {
+      } else {
         // Apri apre il file nella tab Editor
         f.ed = true;
         f.bo = btn(tr('open'), function () {
@@ -814,8 +813,6 @@ async function openBoard(dev, log) {
         });
         f.row = makeRow(f, [f.bo, btn(tr('download'), function () { download(f); }), delButton(f)]);
         lf.appendChild(f.row);
-      } else {
-        lf.appendChild(makeRow(f, [btn(tr('download'), function () { download(f); }), delButton(f)]));
       }
     });
     if (!entries.length) { lf.textContent = cwd ? tr('emptydir') : tr('nofiles'); }
@@ -1142,8 +1139,6 @@ async function openBoard(dev, log) {
 
   // ---- editor of the text files that the Sensei reads (.py and .cfg), with the rules of the code bar of RT ----
   // Tab and Shift+Tab indent, Enter keeps the indent, Commenta/Decommenta (# at the start of the lines), Vai alla riga
-  const TEXT_RE = /\.(py|cfg)$/i;
-  const ED_MAX = 200000;
   let edAsk = null, edClAsk = null, gutN = 0;
 
   function cbMsg(text, kind) { const m = $('cbmsg'); m.textContent = text; m.className = kind || ''; }
@@ -1315,7 +1310,7 @@ async function openBoard(dev, log) {
   }
   function origLabel(d) { return d.origin === 'board' ? tr('orb') : devName(); }
   function drawTabs() {
-    const t = $('edtabs');
+    const t = $('edlist');
     t.textContent = '';
     docs.forEach(function (d) {
       const b = document.createElement('button');
@@ -1356,6 +1351,7 @@ async function openBoard(dev, log) {
   function readText(data) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch (x) { throw new Error(tr('nottext')); }
+    if (text.indexOf('\0') >= 0) { throw new Error(tr('nottext')); }
     const crlf = /\r\n/.test(text);
     return { text: text.replace(/\r\n/g, '\n'), crlf: crlf };
   }
@@ -1365,7 +1361,6 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     const ex = docs.filter(function (d) { return d.origin === 'board' && d.path === f.path; })[0];
     if (ex) { showDoc(ex); tab('ed'); return; }
-    if (f.size > ED_MAX) { status(tr('toolarge', fmt(f.size))); return; }
     busy = true;
     try {
       pan(tr('pdl', f.name), 0);
@@ -1388,8 +1383,6 @@ async function openBoard(dev, log) {
   // (Chrome on a computer, Chrome 132 or later on Android) the file is kept as a handle, so that Salva writes over the same file.
   async function openDevFile(fl, handle) {
     try {
-      if (!TEXT_RE.test(fl.name)) { throw new Error(tr('badtype')); }
-      if (fl.size > ED_MAX) { throw new Error(tr('toolarge', fmt(fl.size))); }
       const ex = docs.filter(function (d) { return d.origin === 'dev' && d.name === fl.name; })[0];
       if (ex) { showDoc(ex); } else {
         const r = readText(new Uint8Array(await fl.arrayBuffer()));
@@ -1406,13 +1399,15 @@ async function openBoard(dev, log) {
     if (busy) { return; }
     if (window.showOpenFilePicker) {
       try {
-        const hs = await window.showOpenFilePicker({ multiple: false, types: [{ description: '.py, .cfg', accept: { 'text/plain': ['.py', '.cfg'] } }] });
+        // no type filter: on Android the .py and .cfg files have no known type and would be greyed out in the picker
+        const hs = await window.showOpenFilePicker({ multiple: false });
         await openDevFile(await hs[0].getFile(), hs[0]);
-        return;
       } catch (e) {
         if (e && e.name === 'AbortError') { return; }
+        status(tr('err') + e.name + ': ' + e.message);
         log('picker: ' + e.name + ': ' + e.message);
       }
+      return;
     }
     $('fOpen').click();
   };
@@ -1450,6 +1445,7 @@ async function openBoard(dev, log) {
         if (!done) { save(d.name, data, 'text/plain'); }
         d.orig = saved; d.text = saved;
         status(tr(done ? 'devsaved' : 'downloaded', d.name));
+        cbMsg(tr(done ? 'devsaved' : 'downloaded', d.name), 'ok');
       } else {
         if (!board) { throw new Error(tr('nobd')); }
         pan(tr('pup', d.name), 0);
@@ -1467,6 +1463,7 @@ async function openBoard(dev, log) {
       }
     } catch (e) {
       pan(tr('err') + e.message);
+      cbMsg(tr('err') + e.message, 'warn');
       log('error: ' + e.message);
     }
     busy = false;
