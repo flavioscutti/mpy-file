@@ -468,6 +468,40 @@ async function flashUf2(p, uf2, step) {
   await p.reboot();
 }
 
+// ---- Web Serial: the same Board class over a serial port (Chromium on Linux, Windows, macOS) ----
+// SerialDev looks like the part of a WebUSB device that Board uses: transferIn, transferOut, close
+function SerialDev(port) { this.port = port; this.reader = null; this.writer = null; }
+SerialDev.prototype.open = async function () {
+  await this.port.open({ baudRate: 115200 });
+  // DTR on, RTS off: the same as the WebUSB path (MicroPython sends text only when the host says the port is open)
+  try { await this.port.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch (e) { }
+  this.reader = this.port.readable.getReader();
+  this.writer = this.port.writable.getWriter();
+};
+SerialDev.prototype.transferIn = async function () {
+  const r = await this.reader.read();
+  if (r.done) { throw new Error('serial port closed'); }
+  return { status: 'ok', data: new DataView(r.value.buffer, r.value.byteOffset, r.value.byteLength) };
+};
+SerialDev.prototype.transferOut = async function (ep, data) {
+  await this.writer.write(data);
+  return { status: 'ok' };
+};
+SerialDev.prototype.close = async function () {
+  const r = this.reader, w = this.writer; this.reader = null; this.writer = null;
+  try { if (r) { await withTimeout(r.cancel(), 2000, 'cancel reading'); } } catch (e) { }
+  try { if (r) { r.releaseLock(); } } catch (e) { }
+  try { if (w) { w.releaseLock(); } } catch (e) { }
+  try { await withTimeout(this.port.close(), 3000, 'close port'); } catch (e) { }
+};
+async function openSerial(port, log) {
+  const dev = new SerialDev(port);
+  await dev.open();
+  const b = new Board(dev, null, null, log);
+  b.pump();
+  return b;
+}
+
 // open the first USB serial (CDC-ACM) function of a WebUSB device
 async function openBoard(dev, log) {
   await dev.open();
@@ -522,6 +556,7 @@ async function openBoard(dev, log) {
       restarted: 'Board restarted.', pick: 'Pick the board in the list...',
       stopping: 'Stopping the program on the board...', gone: 'Board disconnected.',
       nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
+      portbusy: 'The port cannot be opened. If another program uses it (Thonny, picocom), close it and try again.',
       toboot: 'Restart in boot mode', pico: 'Check',
       fwhint: 'Choose the firmware (.uf2), put the board in boot mode and press Write. Keep the old .uf2 to go back.',
       pickfw: 'Choose the firmware (.uf2)', writefw: 'Write the firmware', fwfile: '{0}: {1} KB, for RP2040.',
@@ -545,6 +580,7 @@ async function openBoard(dev, log) {
       restarted: 'Scheda riavviata.', pick: 'Scegli la scheda nell\'elenco...',
       stopping: 'Fermo il programma sulla scheda...', gone: 'Scheda scollegata.',
       nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
+      portbusy: 'La porta non si apre. Se la usa un altro programma (Thonny, picocom) chiudilo e riprova.',
       toboot: 'Riavvia in modalita boot', pico: 'Verifica',
       fwhint: 'Scegli il firmware (.uf2), metti la scheda in modalita boot e premi Scrivi. Tieni il vecchio .uf2 per tornare indietro.',
       pickfw: 'Scegli il firmware (.uf2)', writefw: 'Scrivi il firmware', fwfile: '{0}: {1} KB, per RP2040.',
@@ -584,9 +620,13 @@ async function openBoard(dev, log) {
 
   let board = null, files = [], entries = [], cwd = '', current = null, busy = false;
 
-  if (!window.isSecureContext || !navigator.usb) {
+  // Web Serial where the browser has it (Chromium on a computer, where the system keeps the USB serial driver);
+  // on Android the WebUSB path stays as it was
+  const useSerial = !!navigator.serial && !/Android/i.test(navigator.userAgent);
+
+  if (!window.isSecureContext || (!navigator.usb && !useSerial)) {
     status(tr('nousb'));
-    log('secure context: ' + window.isSecureContext + ', navigator.usb: ' + !!navigator.usb);
+    log('secure context: ' + window.isSecureContext + ', navigator.usb: ' + !!navigator.usb + ', navigator.serial: ' + !!navigator.serial);
     $('bConnect').disabled = true;
     $('bPico').disabled = true;
   }
@@ -863,16 +903,24 @@ async function openBoard(dev, log) {
   $('bConnect').onclick = async function () {
     try {
       status(tr('pick'));
-      const dev = await navigator.usb.requestDevice({ filters: [] });
-      log('device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
-      board = await openBoard(dev, log);
+      if (useSerial) {
+        const port = await navigator.serial.requestPort();
+        const pi = port.getInfo();
+        log('serial port' + (pi.usbVendorId !== undefined ? ' ' + pi.usbVendorId.toString(16) + ':' + ('000' + pi.usbProductId.toString(16)).slice(-4) : ''));
+        board = await openSerial(port, log);
+      } else {
+        const dev = await navigator.usb.requestDevice({ filters: [] });
+        log('device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
+        board = await openBoard(dev, log);
+      }
       status(tr('stopping'));
       await board.enterRaw();
       setConnected(true);
       await refresh();
     } catch (e) {
-      status(tr('err') + e.message);
+      status(useSerial && e.name === 'NetworkError' ? tr('portbusy') : tr('err') + e.message);
       log('error: ' + e.name + ': ' + e.message);
+      if (useSerial && board) { try { await board.dev.close(); } catch (x) { } }
       setConnected(false);
     }
   };
@@ -997,6 +1045,14 @@ async function openBoard(dev, log) {
     navigator.serviceWorker.register('sw.js').catch(function (e) { log('sw: ' + e.message); });
   }
 
+  if (useSerial) {
+    navigator.serial.addEventListener('disconnect', function (ev) {
+      if (!board || !board.dev || board.dev.port !== ev.target) { return; }
+      if (!rebooting) { status(tr('gone')); }
+      rebooting = false;
+      setConnected(false);
+    });
+  }
   if (navigator.usb) {
     navigator.usb.addEventListener('disconnect', function () {
       if (!rebooting) { status(tr('gone')); }
