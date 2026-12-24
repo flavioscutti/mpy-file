@@ -49,6 +49,8 @@
   #edtitle { display: block; margin-bottom: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
   #cbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   #cbar button { min-height: 40px; padding: 0 12px; font-size: 15px; }
+  #cbgo { display: flex; gap: 8px; align-items: center; }
+  @media (max-width: 600px) { #cbgo { flex-basis: 100%; } }
   #cbline { width: 72px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 16px; }
   #cbmsg { min-height: 22px; margin-bottom: 6px; font-size: 14px; color: #8b949e; }
   #cbmsg.ok { color: #3fb950; }
@@ -66,7 +68,7 @@
   #bLang { min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; }
   #langBox { display: none; margin: 8px 0 14px 0; }
   #langBox .about { flex-basis: 100%; color: #8b949e; font-size: 14px; line-height: 1.7; }
-  #langBox .about a { color: #58a6ff; }
+  #langBox .about a { color: #fff; }
   #fwInfo { margin-top: 8px; padding: 8px; background: #161b22; border-radius: 8px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40px; }
   #langBox button.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
 </style>
@@ -132,8 +134,7 @@
     <div id="cbar">
       <button id="cbC" data-t="cbc"></button>
       <button id="cbU" data-t="cbu"></button>
-      <input type="text" id="cbline" inputmode="numeric" maxlength="9" data-p="cbrow">
-      <button id="cbG" data-t="cbgo"></button>
+      <span id="cbgo"><input type="text" id="cbline" inputmode="numeric" maxlength="9" data-p="cbrow"><button id="cbG" data-t="cbgo"></button></span>
     </div>
     <div id="cbmsg"></div>
     <div id="edwrap"><pre id="edgut"></pre><textarea id="edbox" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea></div>
@@ -1167,7 +1168,9 @@ async function openBoard(dev, log) {
   function cbSetSel(a, b) {
     const box = $('edbox');
     box.focus();
-    try { box.setSelectionRange(a, b); } catch (e) { }
+    try { box.setSelectionRange(a, b, 'backward'); } catch (e) { }
+    box.scrollLeft = 0;
+    requestAnimationFrame(function () { box.scrollLeft = 0; });
     const line = box.value.substring(0, a).split('\n').length;
     box.scrollTop = Math.max(0, (line - 1) * 20 - box.clientHeight / 2);
     $('edgut').scrollTop = box.scrollTop;
