@@ -783,9 +783,9 @@ async function openBoard(dev, log) {
       const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2e8a, productId: 0x0003 }, { vendorId: 0x2e8a, productId: 0x000f }] });
       log('boot device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
       p = await openPico(dev, log);
-      const rom = await p.read(0x00000000, 16);
-      const fl = await p.read(0x10000000, 16);
-      $('fwInfo').textContent = 'USB ' + dev.vendorId.toString(16) + ':' + ('000' + dev.productId.toString(16)).slice(-4) + '\nROM   00000000: ' + hex(rom) + '\nFlash 10000000: ' + hex(fl);
+      const rom = await p.read(0x00000000, 32);
+      const mu = rom[16] === 0x4d && rom[17] === 0x75;
+      $('fwInfo').textContent = 'USB ' + dev.vendorId.toString(16) + ':' + ('000' + dev.productId.toString(16)).slice(-4) + '\nROM 00000000: ' + hex(rom.subarray(0, 16)) + '\nROM 00000010: ' + hex(rom.subarray(16, 32)) + (mu ? '\nROM Mu, version byte ' + rom[19] : '');
       status(tr('bootok'));
     } catch (e) {
       $('fwInfo').textContent = '';
