@@ -2,13 +2,15 @@
 
 **English** | [Italiano](LEGGIMI.md)
 
-Installable web app for Android to manage the files of a MicroPython board over a USB cable, no computer needed. Tested on the **Melopero Sensei**.
+Installable web app for Android to manage the files of a MicroPython board over a USB cable, no computer needed, and to write a new firmware to RP2040 boards. Tested on the **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
+Source: https://github.com/flavioscutti/mpy-file
+
 <!--
 IMAGE 1 (top image, the most important one): the app's main screen open on the phone, connected to the board,
-with the Images tab and the preview of a screenshot.
+with the Files tab and the preview of a screenshot.
 Save it as docs/anteprima.png and remove the comment marks around the line below.
 
 ![mpy file](docs/anteprima.png)
@@ -16,15 +18,16 @@ Save it as docs/anteprima.png and remove the comment marks around the line below
 
 ## What it does
 
-- **Images tab** ("Immagini"): the screenshots (`.bmp`) the board saves with A+B. You can view them (View), save them to the phone (Salva), delete them, or save them all at once (Salva tutte).
 - **Files tab** ("File"): all the files and folders on the board. Enter a folder with "Apri" and go back with "Indietro". Files are downloaded with "Scarica"; files and folders are deleted with "Elimina" (deleting a folder also deletes its contents). "Upload" sends a file from the phone into the open folder and replaces a file with the same name.
-- **Bottom panel** (Files tab only): shows the name of the last file downloaded, uploaded or deleted, with a progress bar. It stays until you close it or start another operation.
+- **Images**: the screenshots (`.bmp`, 24 bit) the board saves with A+B are in the file list like any other file. "Apri" shows a preview at the top of the page and the button turns white and reads "Chiudi": press it to close the preview. "Scarica" downloads the image without opening it.
+- **Bottom panel**: shows the name of the last file downloaded, uploaded or deleted, with a progress bar. It stays until you close it or start another operation.
+- **Firmware tab** ("Firmware"): writes a new firmware (a `.uf2` file) to an RP2040 board straight from the phone. See "Writing a firmware" below.
 
 <!--
-IMAGE 2: the Images tab with a preview open (View) and the progress bar.
+IMAGE 2: the Files tab with an image preview open: the "Chiudi" button in white and the progress bar.
 Save it as docs/immagini.png and remove the comment marks around the line below.
 
-![Images tab](docs/immagini.png)
+![Image preview](docs/immagini.png)
 -->
 
 <!--
@@ -39,6 +42,13 @@ IMAGE 4: the bottom panel during a download or an upload, with the file name and
 Save it as docs/pannello.png and remove the comment marks around the line below.
 
 ![Bottom panel](docs/pannello.png)
+-->
+
+<!--
+IMAGE 4b: the Firmware tab while writing: the progress bar and the log with the blocks written.
+Save it as docs/firmware.png and remove the comment marks around the line below.
+
+![Firmware tab](docs/firmware.png)
 -->
 
 ## Requirements
@@ -66,14 +76,28 @@ Save it as docs/installa.png and remove the comment marks around the line below.
 
 1. Connect the board to the phone with the cable.
 2. Press **Connetti** (Connect) and pick the board in Chrome's list.
-3. Choose the tab: **Immagini** (Images) or **File** (Files).
+3. Choose the tab: **File** (Files) or **Firmware**.
 4. **Aggiorna** (Refresh) reloads the list from the board. **Riavvia la scheda** (Restart the board) restarts it to the menu and disconnects the app (press Connetti again to reconnect).
 
 To delete, press **Elimina** (Delete) and then the same button again when it reads **Confermi?** (Confirm?). If you do not press it within 4 seconds the deletion is cancelled.
 
+## Writing a firmware
+
+Android does not show the disk that an RP2040 board offers in boot mode, so the usual way (copying the `.uf2` file onto it) is not possible from the phone. The app talks to the chip's boot loader directly over USB instead.
+
+1. Keep the `.uf2` file of the firmware you want to write, **and the one you have now**: it is how you go back.
+2. Connect the board and press **Connetti**. Then, in the Firmware tab, press **Riavvia in modalita boot** (Restart in boot mode). The board restarts in boot mode and the app disconnects.
+3. Press **Scegli il firmware (.uf2)** and pick the file. The app checks that it is a valid file for RP2040.
+4. Press **Scrivi il firmware** (Write the firmware) and then the same button again when it reads **Confermi?** (Confirm?). Chrome asks to pick the board: choose **RP2 Boot**.
+5. The app erases the flash, writes it, reads everything back and compares it with the file. The bar and the log show what is happening, block by block. If everything matches, the board restarts by itself.
+
+**Verifica** (Check) is optional: it connects to the board in boot mode and shows a few bytes read from it, only to see that it answers. It writes nothing.
+
+If something goes wrong, unplug the board and put it in boot mode again from scratch before trying again (the boot loader is in the chip's ROM: a failed write cannot lock the board, and you can always write the old firmware back). Only RP2040 boards can be written for now.
+
 ## Compatible boards
 
-**Tested:** Melopero Sensei.
+**Tested:** Melopero Sensei, file management and firmware writing.
 
 **Should work (not tested):** boards with MicroPython and native USB serial, for example Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W, other RP2040 and RP2350 boards with MicroPython (XIAO RP2040, Waveshare RP2040-Zero), ESP32-S2 and S3 using the native USB port.
 
@@ -91,7 +115,7 @@ If you try it on another board, let me know and I will add it to the tested ones
 - When you connect, the app stops the program running on the board (as Thonny does), because it has to talk to the interpreter. To get back to the menu use **Riavvia la scheda**, or the RS button.
 - File and folder names may only contain letters, digits, spaces and the characters `. _ - /`. Names with other characters are refused.
 - Uploads and downloads go in small chunks and check the size at the end: a large file takes a while.
-- The Images tab only looks at the `.bmp` files in the board's root folder.
+- Image previews work with 24-bit `.bmp` files, the format of the board's screenshots.
 - The interface is in English or Italian: choose with the gear button at the top right.
 
 ## Files in this repository

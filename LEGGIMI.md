@@ -2,13 +2,15 @@
 
 [English](README.md) | **Italiano**
 
-Pagina web installabile su Android per gestire i file di una scheda MicroPython via cavo USB, senza computer. Provata su **Melopero Sensei**.
+Pagina web installabile su Android per gestire i file di una scheda MicroPython via cavo USB, senza computer, e per scrivere un nuovo firmware nelle schede RP2040. Provata su **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
+Sorgente: https://github.com/flavioscutti/mpy-file
+
 <!--
 IMMAGINE 1 (in cima, la piu importante): la schermata principale dell'app aperta sul telefono, collegata alla scheda,
-con la tab Immagini e l'anteprima di uno screenshot.
+con la tab File e l'anteprima di uno screenshot.
 Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto.
 
 ![mpy file](docs/anteprima.png)
@@ -16,15 +18,16 @@ Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto
 
 ## A cosa serve
 
-- **Tab Immagini**: gli screenshot (`.bmp`) che la scheda salva con A+B. Si possono guardare (View), salvare sul telefono (Salva), eliminare, oppure salvarli tutti insieme (Salva tutte).
 - **Tab File**: tutti i file e le cartelle della scheda. Si entra in una cartella con Apri e si torna indietro con Indietro. I file si scaricano (Scarica), file e cartelle si eliminano (Elimina: con la cartella va via anche il contenuto). Upload carica un file dal telefono nella cartella aperta, e sostituisce un file con lo stesso nome.
-- **Pannello in basso** (solo nella tab File): mostra il nome dell'ultimo file scaricato, caricato o eliminato, con la barra di avanzamento. Resta fino a quando lo chiudi o fai un'altra operazione.
+- **Immagini**: gli screenshot (`.bmp`, 24 bit) che la scheda salva con A+B stanno nell'elenco come tutti gli altri file. Apri mostra l'anteprima in alto nella pagina e il tasto diventa bianco e si chiama Chiudi: premilo per chiudere l'anteprima. Scarica scarica l'immagine senza aprirla.
+- **Pannello in basso**: mostra il nome dell'ultimo file scaricato, caricato o eliminato, con la barra di avanzamento. Resta fino a quando lo chiudi o fai un'altra operazione.
+- **Tab Firmware**: scrive un nuovo firmware (un file `.uf2`) in una scheda RP2040 direttamente dal telefono. Vedi "Scrivere un firmware" qui sotto.
 
 <!--
-IMMAGINE 2: la tab Immagini con un'anteprima aperta (View) e la barra di avanzamento.
+IMMAGINE 2: la tab File con l'anteprima di un'immagine aperta: il tasto Chiudi in bianco e la barra di avanzamento.
 Salvala come docs/immagini.png e togli i segni di commento dalla riga qui sotto.
 
-![Tab Immagini](docs/immagini.png)
+![Anteprima immagine](docs/immagini.png)
 -->
 
 <!--
@@ -39,6 +42,13 @@ IMMAGINE 4: il pannello in basso durante un download o un upload, con nome del f
 Salvala come docs/pannello.png e togli i segni di commento dalla riga qui sotto.
 
 ![Pannello in basso](docs/pannello.png)
+-->
+
+<!--
+IMMAGINE 4b: la tab Firmware durante la scrittura: la barra di avanzamento e il log con i blocchi scritti.
+Salvala come docs/firmware.png e togli i segni di commento dalla riga qui sotto.
+
+![Tab Firmware](docs/firmware.png)
 -->
 
 ## Cosa serve
@@ -66,14 +76,28 @@ Salvala come docs/installa.png e togli i segni di commento dalla riga qui sotto.
 
 1. Collega la scheda al telefono con il cavo.
 2. Premi **Connetti** e scegli la scheda nell'elenco di Chrome.
-3. Scegli la tab: **Immagini** o **File**.
+3. Scegli la tab: **File** o **Firmware**.
 4. **Aggiorna** rilegge l'elenco dalla scheda. **Riavvia la scheda** la fa ripartire dal menu e scollega l'app (per riconnetterti premi di nuovo Connetti).
 
 Per eliminare, premi **Elimina** e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Se non lo premi entro 4 secondi l'eliminazione si annulla.
 
+## Scrivere un firmware
+
+Android non mostra il disco che una scheda RP2040 offre in modalita boot, quindi il modo solito (copiarci sopra il file `.uf2`) dal telefono non si puo fare. L'app parla invece direttamente con il boot loader del chip, via USB.
+
+1. Tieni il file `.uf2` del firmware da scrivere, **e quello che hai adesso**: serve per tornare indietro.
+2. Collega la scheda e premi **Connetti**. Poi, nella tab Firmware, premi **Riavvia in modalita boot**. La scheda riparte in modalita boot e l'app si scollega.
+3. Premi **Scegli il firmware (.uf2)** e scegli il file. L'app controlla che sia un file valido per RP2040.
+4. Premi **Scrivi il firmware** e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Chrome chiede di scegliere la scheda: scegli **RP2 Boot**.
+5. L'app cancella la Flash, scrive, rilegge tutto e lo confronta con il file. La barra e il log mostrano cosa sta succedendo, blocco per blocco. Se tutto coincide la scheda riparte da sola.
+
+**Verifica** e facoltativo: si collega alla scheda in modalita boot e mostra alcuni byte letti, solo per vedere che risponde. Non scrive nulla.
+
+Se qualcosa va storto, scollega la scheda e rimettila in modalita boot da capo prima di riprovare (il boot loader sta nella ROM del chip: una scrittura andata male non blocca la scheda, e puoi sempre riscrivere il vecchio firmware). Per ora si scrivono solo schede RP2040.
+
 ## Schede compatibili
 
-**Provata:** Melopero Sensei.
+**Provata:** Melopero Sensei, gestione dei file e scrittura del firmware.
 
 **Dovrebbe funzionare (non provata):** schede con MicroPython e USB seriale nativa, per esempio Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W, altre schede RP2040 e RP2350 con MicroPython (XIAO RP2040, Waveshare RP2040-Zero), ESP32-S2 e S3 con la porta USB nativa.
 
@@ -91,7 +115,7 @@ Se la provi su un'altra scheda, fammelo sapere e la aggiungo a quelle provate.
 - Quando ti connetti, l'app ferma il programma che sta girando sulla scheda (come fa Thonny), perche deve parlare con l'interprete. Per tornare al menu usa **Riavvia la scheda**, oppure il tasto RS.
 - I nomi di file e cartelle possono avere solo lettere, cifre, spazio e i segni `. _ - /`. Nomi con altri caratteri vengono rifiutati.
 - Upload e download viaggiano a pezzi piccoli e verificano la dimensione alla fine: un file grande richiede un po' di tempo.
-- La tab Immagini guarda solo i `.bmp` nella cartella principale della scheda.
+- L'anteprima delle immagini funziona con i `.bmp` a 24 bit, il formato degli screenshot della scheda.
 - L'interfaccia e in italiano o in inglese: si sceglie con il tasto ingranaggio in alto a destra.
 
 ## File del repository

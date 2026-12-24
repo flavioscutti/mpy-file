@@ -32,7 +32,11 @@
   .file.sel { background: #2d333b; }
   .file.sel .size { color: #e6edf3; }
   .file .info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .file .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .file .btns { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; }
+  .row.split { justify-content: space-between; }
+  .cwdrow { padding: 10px 8px 6px 8px; border-top: 1px solid #21262d; min-height: 40px; }
+  .cwdrow .sub { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  button.white { background: #fff; border-color: #fff; color: #0d1117; font-weight: 600; }
   button.del { border-color: #8e2b2b; }
   button.del.ask { background: #b62324; border-color: #b62324; color: #fff; }
   .file .name { font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -69,39 +73,41 @@
   <button id="bRefresh" data-t="refresh" disabled></button>
   <button id="bRestart" data-t="restart" disabled></button>
 </div>
-<div id="status"></div>
 <div class="tabs">
   <button id="tFile" class="tab on" data-t="tfile"></button>
-  <button id="tImg" class="tab" data-t="timg"></button>
   <button id="tFw" class="tab" data-t="tfw"></button>
 </div>
-
-<div id="pImg" style="display:none">
-  <div class="row"><button id="bAll" data-t="saveall" disabled></button></div>
-  <div id="preview">
-    <canvas id="pimg" width="240" height="240"></canvas>
-    <div class="bar"><div></div></div>
-    <div class="bar2"><span class="cap" id="pcap"></span></div>
-  </div>
-  <div id="listImg"></div>
-</div>
+<div id="status"></div>
 
 <div id="pFw" style="display:none">
   <div class="row">
     <button id="bBoot" data-t="toboot" disabled></button>
     <button id="bPico" data-t="pico"></button>
   </div>
+  <div class="row">
+    <button id="bFw" data-t="pickfw"></button>
+    <button id="bWrite" data-t="writefw" disabled></button>
+    <input type="file" id="fFw" style="display:none">
+  </div>
   <div class="sub" data-t="fwhint"></div>
   <div id="fwInfo"></div>
+  <div class="bar"><div></div></div>
 </div>
 
 <div id="pFile">
-  <div class="row">
-    <button id="bUp" data-t="upload" disabled></button>
+  <div class="row split">
     <button id="bBack" data-t="back" disabled></button>
+    <button id="bUp" data-t="upload" disabled></button>
     <input type="file" id="fUp" multiple style="display:none">
   </div>
-  <div class="sub" id="cwd"></div>
+  <div class="cwdrow">
+    <span class="sub" id="cwd"></span>
+  </div>
+  <div id="preview">
+    <canvas id="pimg" width="240" height="240"></canvas>
+    <div class="bar"><div></div></div>
+    <div class="bar2"><span class="cap" id="pcap"></span></div>
+  </div>
   <div id="listFile"></div>
 </div>
 
@@ -288,16 +294,25 @@ function withTimeout(p, ms, name) {
     p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
   });
 }
-function Pico(dev, itf, epIn, epOut, log) { this.dev = dev; this.itf = itf; this.epIn = epIn; this.epOut = epOut; this.token = 1; this.log = log || function () {}; }
-Pico.prototype.step = function (name, p) { this.log('boot step: ' + name); return withTimeout(p, 4000, name); };
+function Pico(dev, itf, epIn, epOut, log) { this.dev = dev; this.itf = itf; this.epIn = epIn; this.epOut = epOut; this.token = 1; this.nlog = 0; this.nw = 0; this.log = log || function () {}; }
+// verbose = true writes every USB step to the log (for hunting a problem); normally only the progress and the errors
+Pico.prototype.verbose = false;
+Pico.prototype.step = function (name, p, ms) { if (this.verbose) { this.log('boot step: ' + name); } return withTimeout(p, ms || 4000, name); };
 Pico.prototype.reset = async function () {
+  // like picotool: first clear both endpoints (this also restarts their data toggle), then reset the interface of the board
+  for (const e of [['in', this.epIn], ['out', this.epOut]]) {
+    try { await withTimeout(this.dev.clearHalt(e[0], e[1]), 2000, 'clear halt'); }
+    catch (x) { if (!this.chLogged) { this.log('boot clear halt ' + e[0] + ': ' + x.message); } }
+  }
+  this.chLogged = true;
   const r = await this.step('interface reset', this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: this.itf }));
   if (r.status !== 'ok') { throw new Error('boot interface reset: ' + r.status); }
 };
 // one command: 32 bytes on the OUT endpoint; args: up to 16 bytes
 Pico.prototype.command = async function (id, size, args, xferLen) {
   const b = new Uint8Array(32), v = new DataView(b.buffer);
-  v.setUint32(0, 0x431fd10b, true); v.setUint32(4, this.token++, true);
+  this.last = this.token++;
+  v.setUint32(0, 0x431fd10b, true); v.setUint32(4, this.last, true);
   b[8] = id; b[9] = size; v.setUint32(12, xferLen, true);
   b.set(args, 16);
   const r = await this.step('send command', this.dev.transferOut(this.epOut, b));
@@ -308,16 +323,61 @@ Pico.prototype.read = async function (addr, len) {
   const a = new Uint8Array(16), v = new DataView(a.buffer);
   v.setUint32(0, addr, true); v.setUint32(4, len, true);
   await this.command(0x84, 8, a, len);
-  const out = new Uint8Array(len); let got = 0;
+  const out = new Uint8Array(len); let got = 0, empty = 0;
   while (got < len) {
     const r = await this.step('read data', this.dev.transferIn(this.epIn, Math.min(len - got, 4096)));
-    if (r.status !== 'ok' || r.data.byteLength === 0) { throw new Error('boot read: ' + r.status); }
+    if (r.status !== 'ok') { throw new Error('boot read: ' + r.status); }
+    if (r.data.byteLength === 0) { if (++empty > 3) { throw new Error('boot read: empty'); } continue; }
     out.set(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), got);
     got += r.data.byteLength;
   }
   const k = await this.step('acknowledge', this.dev.transferOut(this.epOut, new Uint8Array(0)));
   if (k.status !== 'ok') { throw new Error('boot acknowledge: ' + k.status); }
   return out;
+};
+// state of the last command (control request): the zero-length acknowledge packet is never delivered by Chrome on Android
+Pico.prototype.status = async function () {
+  const r = await this.step('command status', this.dev.controlTransferIn({ requestType: 'vendor', recipient: 'interface', request: 0x42, value: 0, index: this.itf }, 16), 3000);
+  if (r.status !== 'ok' || r.data.byteLength < 16) { throw new Error('boot status: ' + r.status); }
+  return { token: r.data.getUint32(0, true), code: r.data.getUint32(4, true), cmd: r.data.getUint8(8), busy: r.data.getUint8(9) };
+};
+// The board keeps a command 'busy' until the host takes its empty acknowledge packet, and Chrome on Android never delivers that packet
+// (read and write of it both hang). So: let the command run, check its result code, then reset the interface, which frees the board.
+Pico.prototype.wait = async function (ms, settle) {
+  await sleep(settle || 60);
+  const st = await this.status();
+  if (this.verbose && this.nlog++ < 8) { this.log('boot status: cmd ' + st.cmd + ' code ' + st.code + ' busy ' + st.busy + ' token ' + st.token + '/' + this.last); }
+  if (st.token === this.last && st.code !== 0) { throw new Error('boot command ' + st.cmd + ' failed, code ' + st.code); }
+  await this.reset();
+  const st2 = await this.status();
+  if (this.verbose && this.nlog < 10) { this.log('boot status after reset: busy ' + st2.busy + ' code ' + st2.code); }
+  if (st2.busy) { throw new Error('boot reset did not free the board'); }
+};
+function u32s(a) { const b = new Uint8Array(16), v = new DataView(b.buffer); a.forEach(function (x, i) { v.setUint32(i * 4, x, true); }); return b; }
+Pico.prototype.exclusive = async function (n) { await this.command(0x01, 1, new Uint8Array([n]), 0); await this.wait(5000); };
+Pico.prototype.exitXip = async function () { await this.command(0x06, 0, new Uint8Array(16), 0); await this.wait(5000); };
+Pico.prototype.enterXip = async function () { await this.command(0x07, 0, new Uint8Array(16), 0); await this.wait(5000); };
+Pico.prototype.erase = async function (addr, size) { await this.command(0x03, 8, u32s([addr, size]), 0); await this.wait(30000, 100 + 60 * Math.ceil(size / 4096)); };
+Pico.prototype.write = async function (addr, data) {
+  await this.command(0x05, 8, u32s([addr, data.length]), data.length);
+  if (this.verbose && this.nw++ < 2) {
+    await sleep(20);
+    const s0 = await this.status();
+    this.log('boot status before data: cmd ' + s0.cmd + ' code ' + s0.code + ' busy ' + s0.busy);
+  }
+  let r;
+  try { r = await this.step('write data', this.dev.transferOut(this.epOut, data), 8000); }
+  catch (e) {
+    try { const s1 = await this.status(); this.log('boot status after timeout: cmd ' + s1.cmd + ' code ' + s1.code + ' busy ' + s1.busy); } catch (x) { }
+    throw e;
+  }
+  if (r.status !== 'ok') { throw new Error('boot write: ' + r.status); }
+  await this.wait(8000, 80);
+};
+// restart from the flash; the board leaves the USB bus, so the answer may never come
+Pico.prototype.reboot = async function () {
+  await this.command(0x02, 12, u32s([0, 0x20042000, 500]), 0);
+  try { await sleep(100); await this.status(); } catch (e) { }
 };
 Pico.prototype.close = async function () {
   try { await withTimeout(this.dev.releaseInterface(this.itf), 2000, 'release'); } catch (e) { }
@@ -348,6 +408,64 @@ async function openPico(dev, log) {
     await p.reset();
   } catch (e) { await p.close(); throw e; }
   return p;
+}
+
+// ---- UF2 file (what the RP2040 boot loader normally gets as a file on its disk) ----
+// returns the 4 KB flash sectors to write; throws uf2bad, uf2fam or uf2flash
+const FLASH_BASE = 0x10000000, FLASH_MAX = 0x1000000;
+function parseUf2(u8) {
+  if (u8.length === 0 || u8.length % 512 !== 0) { throw new Error('uf2bad'); }
+  const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const secs = {}; let pages = 0;
+  for (let o = 0; o < u8.length; o += 512) {
+    if (v.getUint32(o, true) !== 0x0A324655 || v.getUint32(o + 4, true) !== 0x9E5D5157 || v.getUint32(o + 508, true) !== 0x0AB16F30) { throw new Error('uf2bad'); }
+    const flags = v.getUint32(o + 8, true), addr = v.getUint32(o + 12, true), size = v.getUint32(o + 16, true), fam = v.getUint32(o + 28, true);
+    if (flags & 1) { continue; }   // block not meant for the main flash
+    if (!(flags & 0x2000) || fam !== 0xe48bff56) { throw new Error('uf2fam'); }
+    if (size !== 256 || addr % 256 !== 0 || addr < FLASH_BASE || addr + 256 > FLASH_BASE + FLASH_MAX) { throw new Error('uf2flash'); }
+    const sec = addr - (addr % 4096);
+    if (!secs[sec]) { secs[sec] = new Uint8Array(4096).fill(0xff); }
+    secs[sec].set(u8.subarray(o + 32, o + 32 + 256), addr - sec);
+    pages++;
+  }
+  if (pages === 0) { throw new Error('uf2flash'); }
+  const list = Object.keys(secs).map(Number).sort(function (a, b) { return a - b; }).map(function (a) { return { addr: a, data: secs[a] }; });
+  return { sectors: list, pages: pages };
+}
+// erase, write and check the sectors of a UF2, then restart; step(name, fraction) reports the progress
+function h8(x) { return ('0000000' + x.toString(16)).slice(-8); }
+async function flashUf2(p, uf2, step) {
+  const S = uf2.sectors, n = S.length, L = p.log;
+  L('firmware: ' + n + ' sectors of 4096 B from 0x' + h8(S[0].addr) + ', ' + Math.round(uf2.pages * 256 / 1024) + ' KB');
+  await p.exclusive(1);
+  await p.exitXip();
+  L('exclusive access, flash out of XIP mode');
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && S[j + 1].addr === S[j].addr + 4096 && j + 1 - i < 16) { j++; }
+    await p.erase(S[i].addr, (j - i + 1) * 4096);
+    L('erase 0x' + h8(S[i].addr) + ' - 0x' + h8(S[j].addr + 4095) + ' (' + (j - i + 1) * 4 + ' KB), sectors ' + (j + 1) + '/' + n);
+    step('erase', (j + 1) / n);
+    i = j + 1;
+  }
+  for (let k = 0; k < n; k++) {
+    await p.write(S[k].addr, S[k].data);
+    L('write 0x' + h8(S[k].addr) + ' 4096 B, sector ' + (k + 1) + '/' + n);
+    step('write', (k + 1) / n);
+  }
+  await p.enterXip();
+  L('flash mapped for reading');
+  for (let k = 0; k < n; k++) {
+    const back = await p.read(S[k].addr, 4096);
+    for (let x = 0; x < 4096; x++) {
+      if (back[x] !== S[k].data[x]) { throw new Error('verify failed at 0x' + (S[k].addr + x).toString(16)); }
+    }
+    L('check 0x' + h8(S[k].addr) + ' 4096 B ok, sector ' + (k + 1) + '/' + n);
+    step('verify', (k + 1) / n);
+  }
+  L('restart');
+  await p.reboot();
 }
 
 // open the first USB serial (CDC-ACM) function of a WebUSB device
@@ -393,39 +511,47 @@ async function openBoard(dev, log) {
   const I = {
     en: {
       sub: 'The files of the board, over USB.', connect: 'Connect', refresh: 'Refresh', restart: 'Restart the board',
-      timg: 'Images', tfile: 'Files', tfw: 'Firmware', saveall: 'Save all', upload: 'Upload', back: 'Back', close: 'Close',
-      view: 'View', save: 'Save', open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
-      noimg: 'No .bmp images on the board.', emptydir: 'Empty folder.', nofiles: 'No files on the board.',
+      tfile: 'Files', tfw: 'Firmware', upload: 'Upload', back: 'Back', close: 'Close',
+      open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
+      emptydir: 'Empty folder.', nofiles: 'No files on the board.',
       connected: 'Connected. {0} items in /{1}.', connectedroot: 'Connected. {0} items on the board.',
-      reading: 'Reading the file list...', dl: 'Downloading {0}...', saved: '{0} saved.', downloaded: '{0} downloaded.',
-      pdl: 'Downloading {0}', psaved: '{0} saved', pdel: 'Deleting {0}', pdeleted: '{0} deleted',
+      reading: 'Reading the file list...', dl: 'Downloading {0}...', opened: '{0} opened.', downloaded: '{0} downloaded.',
+      pdl: 'Downloading {0}', psaved: '{0} downloaded', pdel: 'Deleting {0}', pdeleted: '{0} deleted',
       pup: 'Uploading {0}', preplaced: '{0} replaced', puploaded: '{0} uploaded',
-      sizebad: '{0}: size on the board differs from the size sent', err: 'Error: ', allsaved: 'All images saved.',
+      sizebad: '{0}: size on the board differs from the size sent', err: 'Error: ',
       restarted: 'Board restarted.', pick: 'Pick the board in the list...',
       stopping: 'Stopping the program on the board...', gone: 'Board disconnected.',
       nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
-      toboot: 'Restart in boot mode', pico: 'Connect the board in boot mode',
-      fwhint: 'Step 1: only checks the connection with the boot loader. Nothing is written to the board.',
-      bootsent: 'The board is restarting in boot mode. Now press "Connect the board in boot mode".',
+      toboot: 'Restart in boot mode', pico: 'Check',
+      fwhint: 'Choose the firmware (.uf2), put the board in boot mode and press Write. Keep the old .uf2 to go back.',
+      pickfw: 'Choose the firmware (.uf2)', writefw: 'Write the firmware', fwfile: '{0}: {1} KB, for RP2040.',
+      uf2bad: 'not a valid UF2 file', uf2fam: 'the UF2 file is not for the RP2040', uf2flash: 'the UF2 file does not write to the flash',
+      only2040: 'Writing works only with RP2040 boards.', erasing: 'Erasing the flash {0}%', writing: 'Writing {0}%', verifying: 'Checking {0}%',
+      fwdone: 'Firmware written and checked. The board restarts.',
+      bootsent: 'The board is restarting in boot mode. Now choose the firmware and press Write.',
       pickboot: 'Pick the board in boot mode in the list...', bootok: 'Connected to the boot loader. Nothing was written.',
       notbmp: 'not a BMP file', bmpfmt: 'BMP format not supported', bmpshort: 'incomplete BMP file'
     },
     it: {
       sub: 'I file della scheda, via USB.', connect: 'Connetti', refresh: 'Aggiorna', restart: 'Riavvia la scheda',
-      timg: 'Immagini', tfile: 'File', tfw: 'Firmware', saveall: 'Salva tutte', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
-      view: 'View', save: 'Salva', open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
-      noimg: 'Nessuna immagine .bmp sulla scheda.', emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
+      tfile: 'File', tfw: 'Firmware', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
+      open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
+      emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
       connected: 'Connesso. {0} voci in /{1}.', connectedroot: 'Connesso. {0} voci sulla scheda.',
-      reading: 'Leggo l\'elenco dei file...', dl: 'Scarico {0}...', saved: '{0} salvato.', downloaded: '{0} scaricato.',
-      pdl: 'Scarico {0}', psaved: '{0} salvato', pdel: 'Elimino {0}', pdeleted: '{0} eliminato',
+      reading: 'Leggo l\'elenco dei file...', dl: 'Scarico {0}...', opened: '{0} aperto.', downloaded: '{0} scaricato.',
+      pdl: 'Scarico {0}', psaved: '{0} scaricato', pdel: 'Elimino {0}', pdeleted: '{0} eliminato',
       pup: 'Carico {0}', preplaced: '{0} sostituito', puploaded: '{0} caricato',
-      sizebad: '{0}: dimensione sulla scheda diversa da quella inviata', err: 'Errore: ', allsaved: 'Tutte le immagini salvate.',
+      sizebad: '{0}: dimensione sulla scheda diversa da quella inviata', err: 'Errore: ',
       restarted: 'Scheda riavviata.', pick: 'Scegli la scheda nell\'elenco...',
       stopping: 'Fermo il programma sulla scheda...', gone: 'Scheda scollegata.',
       nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
-      toboot: 'Riavvia in modalita boot', pico: 'Collega la scheda in boot',
-      fwhint: 'Passo 1: controlla solo il collegamento con il boot loader. Sulla scheda non viene scritto nulla.',
-      bootsent: 'La scheda si sta riavviando in modalita boot. Ora premi "Collega la scheda in boot".',
+      toboot: 'Riavvia in modalita boot', pico: 'Verifica',
+      fwhint: 'Scegli il firmware (.uf2), metti la scheda in modalita boot e premi Scrivi. Tieni il vecchio .uf2 per tornare indietro.',
+      pickfw: 'Scegli il firmware (.uf2)', writefw: 'Scrivi il firmware', fwfile: '{0}: {1} KB, per RP2040.',
+      uf2bad: 'non e un file UF2 valido', uf2fam: 'il file UF2 non e per RP2040', uf2flash: 'il file UF2 non scrive nella Flash',
+      only2040: 'La scrittura funziona solo con schede RP2040.', erasing: 'Cancello la Flash {0}%', writing: 'Scrivo {0}%', verifying: 'Controllo {0}%',
+      fwdone: 'Firmware scritto e controllato. La scheda si riavvia.',
+      bootsent: 'La scheda si sta riavviando in modalita boot. Ora scegli il firmware e premi Scrivi.',
       pickboot: 'Scegli la scheda in modalita boot nell\'elenco...', bootok: 'Collegato al boot loader. Non e stato scritto nulla.',
       notbmp: 'non e un file BMP', bmpfmt: 'formato BMP non gestito', bmpshort: 'file BMP incompleto'
     }
@@ -468,32 +594,28 @@ async function openBoard(dev, log) {
   function setConnected(on) {
     $('bConnect').disabled = on;
     $('bRefresh').disabled = !on;
-    $('bAll').disabled = !on;
     $('bUp').disabled = !on;
     $('bBack').disabled = !on;
     $('bRestart').disabled = !on;
     $('bBoot').disabled = !on;
-    if (!on) { board = null; files = []; entries = []; cwd = ''; $('listImg').textContent = ''; $('listFile').textContent = ''; $('cwd').textContent = ''; }
+    if (!on) { board = null; files = []; entries = []; cwd = ''; $('listFile').textContent = ''; $('preview').style.display = 'none'; current = null; $('cwd').textContent = ''; }
   }
 
   // tabs
   function tab(name) {
-    $('pImg').style.display = name === 'img' ? 'block' : 'none';
     $('pFile').style.display = name === 'file' ? 'block' : 'none';
     $('pFw').style.display = name === 'fw' ? 'block' : 'none';
-    $('tImg').className = 'tab' + (name === 'img' ? ' on' : '');
     $('tFile').className = 'tab' + (name === 'file' ? ' on' : '');
     $('tFw').className = 'tab' + (name === 'fw' ? ' on' : '');
     inFile = name === 'file';
     if (!inFile) { pHide(); }
     try { localStorage.setItem('mpyFileTab', name); } catch (e) { }
   }
-  $('tImg').onclick = function () { tab('img'); };
   $('tFile').onclick = function () { tab('file'); };
   $('tFw').onclick = function () { tab('fw'); };
   let ultima = '';
   try { ultima = localStorage.getItem('mpyFileTab') || ''; } catch (e) { }
-  tab(ultima === 'img' || ultima === 'fw' ? ultima : 'file');
+  tab(ultima === 'fw' ? 'fw' : 'file');
 
   // draws a 24-bit BMP on the canvas
   function drawBmp(canvas, data) {
@@ -539,7 +661,7 @@ async function openBoard(dev, log) {
   }
 
   function makeRow(f, buttons) {
-    const row = document.createElement('div'); row.className = 'file' + (current && current.name === f.name ? ' sel' : '');
+    const row = document.createElement('div'); row.className = 'file' + (current && current.path === f.path ? ' sel' : '');
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = f.name + (f.dir ? '/' : '');
     const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? tr('folder') : fmt(f.size);
     const info = document.createElement('div'); info.className = 'info';
@@ -555,36 +677,49 @@ async function openBoard(dev, log) {
   }
 
   function showList() {
-    const li = $('listImg'), lf = $('listFile');
-    li.textContent = ''; lf.textContent = '';
-    let nimg = 0;
-    // tab Immagini: i .bmp della cartella principale
-    files.forEach(function (f) {
-      f.row = null;
-      if (!f.dir && isBmp(f.name)) {
-        nimg++;
-        f.row = makeRow(f, [btn(tr('view'), function () { get(f, false); }), btn(tr('save'), function () { get(f, true); }), delButton(f)]);
-        li.appendChild(f.row);
-      }
-    });
-    // tab File: tutto quello che c'e nella cartella aperta
+    const lf = $('listFile');
+    lf.textContent = '';
+    // tutto quello che c'e nella cartella aperta; i .bmp si possono aprire e vedere
     entries.forEach(function (f) {
+      f.row = null;
       if (f.dir) {
         lf.appendChild(makeRow(f, [btn(tr('open'), function () { openDir(f.path); }), delButton(f)]));
+      } else if (isBmp(f.name)) {
+        // Apri apre l'anteprima; con l'immagine aperta lo stesso tasto diventa bianco, si chiama Chiudi e la chiude
+        f.bo = btn(tr('open'), function () {
+          if (current && current.path === f.path) { if (!busy) { hidePreview(); } } else { get(f, false); }
+        });
+        f.row = makeRow(f, [f.bo, btn(tr('download'), function () { download(f); }), delButton(f)]);
+        lf.appendChild(f.row);
       } else {
         lf.appendChild(makeRow(f, [btn(tr('download'), function () { download(f); }), delButton(f)]));
       }
     });
-    if (!nimg) { li.textContent = tr('noimg'); }
     if (!entries.length) { lf.textContent = cwd ? tr('emptydir') : tr('nofiles'); }
     $('cwd').textContent = '/' + cwd;
+    updateOpen();
     $('bBack').disabled = !board || cwd === '';
     status(cwd ? tr('connected', entries.length, cwd) : tr('connectedroot', entries.length));
+  }
+
+  // cambiando cartella l'immagine aperta non c'entra piu
+  // svuota il disegno e la didascalia: cosi un'altra immagine non parte da quella vecchia
+  function clearPreview() { const c = $('pimg'); c.width = 240; c.height = 240; $('pcap').textContent = ''; }
+  function hidePreview() { current = null; $('preview').style.display = 'none'; clearPreview(); mark(''); updateOpen(); }
+  // il tasto Apri dell'immagine aperta diventa Chiudi
+  function updateOpen() {
+    entries.forEach(function (x) {
+      if (!x.bo) { return; }
+      const on = !!current && current.path === x.path;
+      x.bo.textContent = tr(on ? 'close' : 'open');
+      x.bo.className = on ? 'white' : '';
+    });
   }
 
   async function openDir(path) {
     if (busy) { return; }
     cwd = path;
+    hidePreview();
     try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   }
 
@@ -607,8 +742,8 @@ async function openBoard(dev, log) {
   }
 
   // the selected image gets a dark grey background
-  function mark(name) {
-    files.forEach(function (x) { if (x.row) { x.row.className = 'file' + (x.name === name ? ' sel' : ''); } });
+  function mark(path) {
+    entries.forEach(function (x) { if (x.row) { x.row.className = 'file' + (x.path === path ? ' sel' : ''); } });
   }
 
   // the image that was just opened goes right under the picture
@@ -623,17 +758,19 @@ async function openBoard(dev, log) {
     busy = true;
     try {
       status(tr('dl', f.name));
-      mark(f.name);
+      current = null; updateOpen(); clearPreview();
+      mark(f.path);
       $('preview').style.display = 'block';
       bar(0);
       const data = await board.read(f.path, f.size, bar);
       bar(1);
-      current = { name: f.name, data: data };
+      current = { name: f.name, path: f.path, data: data };
+      updateOpen();
       if (doSave) { save(f.name, data, 'image/bmp'); }
       drawBmp($('pimg'), data);
       $('pcap').textContent = f.name;
       placeRow(f);
-      status(doSave ? tr('saved', f.name) : tr('downloaded', f.name));
+      status(doSave ? tr('downloaded', f.name) : tr('opened', f.name));
     } catch (e) {
       status(tr('err') + e.message);
       log('error: ' + e.message);
@@ -663,7 +800,7 @@ async function openBoard(dev, log) {
     try {
       pan(tr('pdel', f.path), 0);
       await board.remove(f.path);
-      if (current && current.name === f.name) { current = null; $('preview').style.display = 'none'; }
+      if (current && current.path === f.path) { hidePreview(); }
       busy = false;
       await refresh();
       pan(tr('pdeleted', f.path), 1);
@@ -679,6 +816,7 @@ async function openBoard(dev, log) {
     if (busy || cwd === '') { return; }
     const k = cwd.lastIndexOf('/');
     cwd = k < 0 ? '' : cwd.substring(0, k);
+    hidePreview();
     try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   };
 
@@ -705,28 +843,6 @@ async function openBoard(dev, log) {
       }
     } catch (e) {
       pan(tr('err') + e.message);
-      log('error: ' + e.message);
-    }
-    busy = false;
-  };
-
-  $('bAll').onclick = async function () {
-    if (busy) { return; }
-    busy = true;
-    try {
-      const imgs = files.filter(function (x) { return !x.dir && isBmp(x.name); });
-      $('preview').style.display = 'block';
-      for (let i = 0; i < imgs.length; i++) {
-        status(tr('dl', imgs[i].name) + ' (' + (i + 1) + '/' + imgs.length + ')');
-        bar(0);
-        const data = await board.read(imgs[i].path, imgs[i].size, bar);
-        save(imgs[i].name, data, 'image/bmp');
-        await new Promise(function (r) { setTimeout(r, 400); });
-      }
-      bar(1);
-      status(tr('allsaved'));
-    } catch (e) {
-      status(tr('err') + e.message);
       log('error: ' + e.message);
     }
     busy = false;
@@ -776,23 +892,91 @@ async function openBoard(dev, log) {
     setConnected(false);
   };
   function hex(b) { return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(' '); }
+  // The session with the boot loader stays open after Verifica: a second session on the same boot loader
+  // made the first write of the firmware hang. Scrivi uses this session, and closes it when it is done.
+  let bootP = null, bootDev = null;
+  async function bootClose() { const p = bootP; bootP = null; bootDev = null; if (p) { await p.close(); } }
   $('bPico').onclick = async function () {
-    let p = null;
     try {
-      status(tr('pickboot'));
-      const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2e8a, productId: 0x0003 }, { vendorId: 0x2e8a, productId: 0x000f }] });
-      log('boot device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
-      p = await openPico(dev, log);
+      if (!bootP) {
+        status(tr('pickboot'));
+        const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2e8a, productId: 0x0003 }, { vendorId: 0x2e8a, productId: 0x000f }] });
+        log('boot device ' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ' ' + (dev.productName || ''));
+        bootP = await openPico(dev, log); bootDev = dev;
+      }
+      const p = bootP, dev = bootDev;
       const rom = await p.read(0x00000000, 32);
       const mu = rom[16] === 0x4d && rom[17] === 0x75;
-      $('fwInfo').textContent = 'USB ' + dev.vendorId.toString(16) + ':' + ('000' + dev.productId.toString(16)).slice(-4) + '\nROM 00000000: ' + hex(rom.subarray(0, 16)) + '\nROM 00000010: ' + hex(rom.subarray(16, 32)) + (mu ? '\nROM Mu, version byte ' + rom[19] : '');
+      let info = 'USB ' + dev.vendorId.toString(16) + ':' + ('000' + dev.productId.toString(16)).slice(-4) + '\nROM 00000000: ' + hex(rom.subarray(0, 16)) + '\nROM 00000010: ' + hex(rom.subarray(16, 32)) + (mu ? '\nROM Mu, version byte ' + rom[19] : '');
+      // the flash is readable only after the boot loader maps it (enter XIP), and that has to start from the
+      // state the writing also starts from: exclusive access, then exit XIP, then enter XIP
+      try {
+        await p.exclusive(1);
+        await p.exitXip();
+        await p.enterXip();
+        info += '\nFlash 10000000: ' + hex(await p.read(0x10000000, 16));
+        await p.exitXip();   // the board is left as it was found
+      } catch (e) {
+        // a read left hanging dirties the board: close the session, the board has to be put in boot mode again
+        info += '\nFlash: ' + e.message; log('flash read: ' + e.message);
+        await bootClose();
+      }
+      $('fwInfo').textContent = info;
       status(tr('bootok'));
     } catch (e) {
       $('fwInfo').textContent = '';
       status(tr('err') + e.message);
       log('boot error: ' + e.name + ': ' + e.message);
+      await bootClose();
     }
-    if (p) { await p.close(); }
+  };
+
+  // firmware: choose a .uf2 file and write it with the board in boot mode
+  let fwData = null, fwAsk = null, fwBusy = false;
+  $('bFw').onclick = function () { if (!fwBusy) { $('fFw').click(); } };
+  $('fFw').onchange = async function () {
+    const f = this.files && this.files[0];
+    this.value = '';
+    if (!f) { return; }
+    fwData = null; $('bWrite').disabled = true; $('fwInfo').textContent = '';
+    try {
+      fwData = parseUf2(new Uint8Array(await f.arrayBuffer()));
+      $('fwInfo').textContent = tr('fwfile', f.name, Math.round(fwData.pages * 256 / 1024));
+      $('bWrite').disabled = false; status('');
+    } catch (e) {
+      status(tr('err') + (I[lang][e.message] ? tr(e.message) : e.message));
+    }
+  };
+  $('bWrite').onclick = async function () {
+    const b = $('bWrite');
+    if (!fwData || fwBusy) { return; }
+    if (!fwAsk) {   // first press asks for confirmation on the same button
+      b.className = 'del ask'; b.textContent = tr('confirm');
+      fwAsk = setTimeout(function () { fwAsk = null; b.className = ''; b.textContent = tr('writefw'); }, 4000);
+      return;
+    }
+    clearTimeout(fwAsk); fwAsk = null; b.className = ''; b.textContent = tr('writefw');
+    fwBusy = true; b.disabled = true; $('bFw').disabled = true; $('bPico').disabled = true;
+    try {
+      if (!bootP) {
+        status(tr('pickboot'));
+        const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2e8a, productId: 0x0003 }, { vendorId: 0x2e8a, productId: 0x000f }] });
+        if (dev.productId !== 0x0003) { throw new Error(tr('only2040')); }
+        bootP = await openPico(dev, log); bootDev = dev;
+      } else if (bootDev.productId !== 0x0003) { throw new Error(tr('only2040')); }
+      const p = bootP;
+      rebooting = true;   // the board leaves the USB bus at the end: no "disconnected" message over ours
+      await flashUf2(p, fwData, function (n, fr) {
+        bar(fr);
+        status(tr(n === 'erase' ? 'erasing' : (n === 'write' ? 'writing' : 'verifying'), Math.round(fr * 100)));
+      });
+      status(tr('fwdone'));
+    } catch (e) {
+      rebooting = false; bar(0);
+      status(tr('err') + e.message); log('write error: ' + e.name + ': ' + e.message);
+    }
+    await bootClose();
+    fwBusy = false; $('bFw').disabled = false; $('bPico').disabled = !navigator.usb; b.disabled = !fwData;
   };
 
   // gear: choose the language
@@ -817,6 +1001,7 @@ async function openBoard(dev, log) {
     navigator.usb.addEventListener('disconnect', function () {
       if (!rebooting) { status(tr('gone')); }
       rebooting = false;
+      bootP = null; bootDev = null;
       setConnected(false);
     });
   }
