@@ -63,6 +63,9 @@
          font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 180px; overflow: auto; }
   .tabs { display: flex; gap: 8px; margin: 12px 0; }
   .tab { flex: 1; }
+  #edtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  #edtabs .dtab { min-height: 36px; padding: 0 10px; font-size: 14px; }
+  #edtabs .dtab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
   .tab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #bLang { min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; }
@@ -97,6 +100,7 @@
 <div class="tabs">
   <button id="tFile" class="tab on" data-t="tfile"></button>
   <button id="tFw" class="tab" data-t="tfw"></button>
+  <button id="tEd" class="tab" data-t="ted"></button>
 </div>
 <div id="status"></div>
 
@@ -115,20 +119,13 @@
   <div class="bar"><div></div></div>
 </div>
 
-<div id="pFile">
-  <div class="row split">
-    <button id="bBack" data-t="back" disabled></button>
-    <button id="bUp" data-t="upload" disabled></button>
-    <input type="file" id="fUp" multiple style="display:none">
+<div id="pEd" style="display:none">
+  <div class="row">
+    <button id="edOpen" data-t="open"></button>
+    <input type="file" id="fOpen" accept=".py,.cfg" style="display:none">
   </div>
-  <div class="cwdrow">
-    <span class="sub" id="cwd"></span>
-  </div>
-  <div id="preview">
-    <canvas id="pimg" width="240" height="240"></canvas>
-    <div class="bar"><div></div></div>
-    <div class="bar2"><span class="cap" id="pcap"></span></div>
-  </div>
+  <div id="edtabs"></div>
+  <div id="noed" class="sub" data-t="noed"></div>
   <div id="editor">
     <span id="edtitle"></span>
     <div id="cbar">
@@ -142,6 +139,22 @@
       <button id="edClose" class="white" data-t="close"></button>
       <button id="edSave" data-t="save" disabled></button>
     </div>
+  </div>
+</div>
+
+<div id="pFile">
+  <div class="row split">
+    <button id="bBack" data-t="back" disabled></button>
+    <button id="bUp" data-t="upload" disabled></button>
+    <input type="file" id="fUp" multiple style="display:none">
+  </div>
+  <div class="cwdrow">
+    <span class="sub" id="cwd"></span>
+  </div>
+  <div id="preview">
+    <canvas id="pimg" width="240" height="240"></canvas>
+    <div class="bar"><div></div></div>
+    <div class="bar2"><span class="cap" id="pcap"></span></div>
   </div>
   <div id="listFile"></div>
 </div>
@@ -580,7 +593,7 @@ async function openBoard(dev, log) {
   const I = {
     en: {
       sub: 'The files of the board, over USB.', connect: 'Connect', disconnect: 'Disconnect', closed: 'Disconnected.', refresh: 'Refresh', restart: 'Restart',
-      tfile: 'Files', tfw: 'Firmware', upload: 'Upload', back: 'Back', close: 'Close',
+      tfile: 'Files', tfw: 'Firmware', ted: 'Editor', noed: 'No file open. Press Open here, or on a .py or .cfg file in the Files tab.', orb: 'Board', device: 'Device', devsaved: '{0} saved.', badtype: 'Only .py and .cfg files can be opened here.', nobd: 'The board is not connected. Press Connect first.', upload: 'Upload', back: 'Back', close: 'Close',
       open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
       emptydir: 'Empty folder.', nofiles: 'No files on the board.',
       connected: 'Connected. {0} items in /{1}.', connectedroot: 'Connected. {0} items on the board.',
@@ -592,8 +605,8 @@ async function openBoard(dev, log) {
       stopping: 'Stopping the program on the board...', gone: 'Board disconnected.',
       nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
       portbusy: 'The port cannot be opened. If another program uses it (Thonny, picocom), close it and try again.',
-      author: 'Author', license: 'License', edit: 'Edit', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line', cbrow: 'line',
-      unsaved: 'The open file has changes that are not saved. Save it or close it first.', toolarge: 'This file is too large to edit here ({0}).', nottext: 'This file is not UTF-8 text.',
+      author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line', cbrow: 'line',
+      toolarge: 'This file is too large to edit here ({0}).', nottext: 'This file is not UTF-8 text.',
       nolines: 'No lines to comment out', commented1: 'Commented out 1 line', commentedn: 'Commented out {0} lines', uncomm1: 'Removed 1 comment', uncommn: 'Removed {0} comments',
       nouncl: 'No comment to remove in the chosen lines', lineask: 'Write the line number', lineof: 'Line {0} of {1}', linesn: 'The file has {0} lines',
       bootout: 'Disconnect', bootleft: 'The board restarts in normal mode. Press Connect to go back to the files.',
@@ -609,7 +622,7 @@ async function openBoard(dev, log) {
     },
     it: {
       sub: 'I file della scheda, via USB.', connect: 'Connetti', disconnect: 'Disconnetti', closed: 'Disconnesso.', refresh: 'Aggiorna', restart: 'Riavvia',
-      tfile: 'File', tfw: 'Firmware', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
+      tfile: 'File', tfw: 'Firmware', ted: 'Editor', noed: 'Nessun file aperto. Premi Apri qui, oppure su un file .py o .cfg nella tab File.', orb: 'Scheda', device: 'Dispositivo', devsaved: '{0} salvato.', badtype: 'Qui si aprono solo file .py e .cfg.', nobd: 'La scheda non e collegata. Premi Connetti.', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
       open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
       emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
       connected: 'Connesso. {0} voci in /{1}.', connectedroot: 'Connesso. {0} voci sulla scheda.',
@@ -621,8 +634,8 @@ async function openBoard(dev, log) {
       stopping: 'Fermo il programma sulla scheda...', gone: 'Scheda scollegata.',
       nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
       portbusy: 'La porta non si apre. Se la usa un altro programma (Thonny, picocom) chiudilo e riprova.',
-      author: 'Autore', license: 'Licenza', edit: 'Modifica', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga', cbrow: 'riga',
-      unsaved: 'Il file aperto ha modifiche non salvate. Salvalo o chiudilo prima.', toolarge: 'Il file e troppo grande per modificarlo qui ({0}).', nottext: 'Il file non e un testo UTF-8.',
+      author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga', cbrow: 'riga',
+      toolarge: 'Il file e troppo grande per modificarlo qui ({0}).', nottext: 'Il file non e un testo UTF-8.',
       nolines: 'Nessuna riga da mettere in commento', commented1: 'Messa in commento 1 riga', commentedn: 'Messe in commento {0} righe', uncomm1: 'Tolto 1 commento', uncommn: 'Tolti {0} commenti',
       nouncl: 'Nelle righe scelte non c\'e nessun commento da togliere', lineask: 'Scrivi il numero della riga', lineof: 'Riga {0} di {1}', linesn: 'Il file ha {0} righe',
       bootout: 'Disconnetti', bootleft: 'La scheda riparte in modo normale. Premi Connetti per tornare ai file.',
@@ -664,7 +677,7 @@ async function openBoard(dev, log) {
   function pHide() { $('panel').style.display = 'none'; document.body.classList.remove('pan'); }
   $('pclose').onclick = pHide;
 
-  let board = null, files = [], entries = [], cwd = '', current = null, busy = false, edit = null;
+  let board = null, files = [], entries = [], cwd = '', current = null, busy = false, edit = null, docs = [];
 
   // Web Serial where the browser has it (Chromium on a computer, where the system keeps the USB serial driver);
   // on Android the WebUSB path stays as it was
@@ -687,7 +700,7 @@ async function openBoard(dev, log) {
     $('bBack').disabled = !on;
     $('bRestart').disabled = !on;
     if (on) { inBoot = false; }
-    if (!on) { closeEditor(true); board = null; files = []; entries = []; cwd = ''; $('listFile').textContent = ''; $('preview').style.display = 'none'; current = null; $('cwd').textContent = ''; }
+    if (!on) { board = null; files = []; entries = []; cwd = ''; $('listFile').textContent = ''; $('preview').style.display = 'none'; current = null; $('cwd').textContent = ''; }
     bootBtn();
   }
 
@@ -704,17 +717,20 @@ async function openBoard(dev, log) {
   function tab(name) {
     $('pFile').style.display = name === 'file' ? 'block' : 'none';
     $('pFw').style.display = name === 'fw' ? 'block' : 'none';
+    $('pEd').style.display = name === 'ed' ? 'block' : 'none';
     $('tFile').className = 'tab' + (name === 'file' ? ' on' : '');
     $('tFw').className = 'tab' + (name === 'fw' ? ' on' : '');
+    $('tEd').className = 'tab' + (name === 'ed' ? ' on' : '');
     inFile = name === 'file';
     if (!inFile) { pHide(); }
     try { localStorage.setItem('mpyFileTab', name); } catch (e) { }
   }
   $('tFile').onclick = function () { tab('file'); };
   $('tFw').onclick = function () { tab('fw'); };
+  $('tEd').onclick = function () { tab('ed'); };
   let ultima = '';
   try { ultima = localStorage.getItem('mpyFileTab') || ''; } catch (e) { }
-  tab(ultima === 'fw' ? 'fw' : 'file');
+  tab(ultima === 'fw' || ultima === 'ed' ? ultima : 'file');
 
   // draws a 24-bit BMP on the canvas
   function drawBmp(canvas, data) {
@@ -760,7 +776,7 @@ async function openBoard(dev, log) {
   }
 
   function makeRow(f, buttons) {
-    const row = document.createElement('div'); row.className = 'file' + ((current && current.path === f.path) || (edit && edit.path === f.path) ? ' sel' : '');
+    const row = document.createElement('div'); row.className = 'file' + (current && current.path === f.path ? ' sel' : '');
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = f.name + (f.dir ? '/' : '');
     const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? tr('folder') : fmt(f.size);
     const info = document.createElement('div'); info.className = 'info';
@@ -791,10 +807,10 @@ async function openBoard(dev, log) {
         f.row = makeRow(f, [f.bo, btn(tr('download'), function () { download(f); }), delButton(f)]);
         lf.appendChild(f.row);
       } else if (TEXT_RE.test(f.name)) {
-        // Modifica apre l'editor di testo; con il file aperto lo stesso tasto diventa bianco e si chiama Chiudi
+        // Apri apre il file nella tab Editor
         f.ed = true;
-        f.bo = btn(tr('edit'), function () {
-          if (edit && edit.path === f.path) { if (!busy) { closeEditor(); } } else { openEditor(f); }
+        f.bo = btn(tr('open'), function () {
+          openEditor(f);
         });
         f.row = makeRow(f, [f.bo, btn(tr('download'), function () { download(f); }), delButton(f)]);
         lf.appendChild(f.row);
@@ -817,15 +833,14 @@ async function openBoard(dev, log) {
   function updateOpen() {
     entries.forEach(function (x) {
       if (!x.bo) { return; }
-      const on = (!!current && current.path === x.path) || (!!edit && edit.path === x.path);
-      x.bo.textContent = tr(on ? 'close' : (x.ed ? 'edit' : 'open'));
+      const on = !x.ed && !!current && current.path === x.path;
+      x.bo.textContent = tr(on ? 'close' : 'open');
       x.bo.className = on ? 'white' : '';
     });
   }
 
   async function openDir(path) {
     if (busy) { return; }
-    if (edit && !closeEditor()) { return; }
     cwd = path;
     hidePreview();
     try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
@@ -863,7 +878,6 @@ async function openBoard(dev, log) {
 
   async function get(f, doSave) {
     if (busy) { return; }
-    if (edit && !closeEditor()) { return; }
     busy = true;
     try {
       status(tr('dl', f.name));
@@ -905,7 +919,7 @@ async function openBoard(dev, log) {
 
   async function del(f) {
     if (busy) { return; }
-    if (edit && edit.path === f.path) { closeEditor(true); }
+    docs.filter(function (d) { return d.origin === 'board' && (d.path === f.path || d.path.indexOf(f.path + '/') === 0); }).forEach(dropDoc);
     busy = true;
     try {
       pan(tr('pdel', f.path), 0);
@@ -924,7 +938,6 @@ async function openBoard(dev, log) {
   // Upload: the file picker of Android; every chosen file goes to the root of the board's flash
   $('bBack').onclick = async function () {
     if (busy || cwd === '') { return; }
-    if (edit && !closeEditor()) { return; }
     const k = cwd.lastIndexOf('/');
     cwd = k < 0 ? '' : cwd.substring(0, k);
     hidePreview();
@@ -1289,46 +1302,81 @@ async function openBoard(dev, log) {
     $('edClose').className = 'white'; $('edClose').textContent = tr('close');
   }
 
-  // closes the editor; with changes not saved it refuses, unless forced
-  function closeEditor(force) {
-    if (!edit) { return true; }
-    if (!force && $('edbox').value !== edit.orig) { status(tr('unsaved')); return false; }
-    edit = null; gutN = 0;
+  // The open files stay in memory, one tab each; a file is on the board or on the device (the phone or the computer)
+  function devName() {
+    const u = navigator.userAgent;
+    if (/Android/i.test(u)) { return 'Android'; }
+    if (/iPhone|iPad|iPod/i.test(u)) { return 'iOS'; }
+    if (/CrOS/.test(u)) { return 'ChromeOS'; }
+    if (/Windows/i.test(u)) { return 'Windows'; }
+    if (/Mac/i.test(u)) { return 'macOS'; }
+    if (/Linux/i.test(u)) { return 'Linux'; }
+    return tr('device');
+  }
+  function origLabel(d) { return d.origin === 'board' ? tr('orb') : devName(); }
+  function drawTabs() {
+    const t = $('edtabs');
+    t.textContent = '';
+    docs.forEach(function (d) {
+      const b = document.createElement('button');
+      b.className = 'dtab' + (d === edit ? ' on' : '');
+      b.textContent = origLabel(d) + ': ' + d.name;
+      b.onclick = function () { if (!busy && d !== edit) { showDoc(d); } };
+      t.appendChild(b);
+    });
+  }
+  function showDoc(d) {
+    if (edit) { edit.text = $('edbox').value; }
+    edit = d; gutN = 0;
+    $('edtitle').textContent = origLabel(d) + ' ' + (d.origin === 'board' ? '/' + d.path : d.name);
+    $('edbox').value = d.text;
+    edAskReset(); cbMsg('', '');
+    $('noed').style.display = 'none';
+    $('editor').style.display = 'block';
+    $('edbox').scrollTop = 0; $('edbox').setSelectionRange(0, 0);
+    drawTabs(); edUi();
+  }
+  function addDoc(d) { docs.push(d); showDoc(d); }
+  function dropDoc(d) {
+    const i = docs.indexOf(d);
+    if (i < 0) { return; }
+    docs.splice(i, 1);
+    if (d !== edit) { drawTabs(); return; }
+    edit = null;
+    if (docs.length) { showDoc(docs[Math.min(i, docs.length - 1)]); return; }
+    gutN = 0;
     edAskReset();
     $('editor').style.display = 'none';
     $('edbox').value = ''; $('edgut').textContent = '';
+    $('edSave').disabled = true;
     cbMsg('', '');
-    mark(''); updateOpen();
-    return true;
+    $('noed').style.display = 'block';
+    drawTabs();
+  }
+  function readText(data) {
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch (x) { throw new Error(tr('nottext')); }
+    const crlf = /\r\n/.test(text);
+    return { text: text.replace(/\r\n/g, '\n'), crlf: crlf };
   }
 
+  // Apri on a file of the board: opens it in the Editor tab (a file already open is shown as it is, nothing is read again)
   async function openEditor(f) {
     if (busy) { return; }
-    if (edit && !closeEditor()) { return; }
+    const ex = docs.filter(function (d) { return d.origin === 'board' && d.path === f.path; })[0];
+    if (ex) { showDoc(ex); tab('ed'); return; }
     if (f.size > ED_MAX) { status(tr('toolarge', fmt(f.size))); return; }
     busy = true;
     try {
-      hidePreview();
       pan(tr('pdl', f.name), 0);
       const data = await board.read(f.path, f.size, pbar);
       pbar(1);
-      let text;
-      try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch (x) { throw new Error(tr('nottext')); }
-      const crlf = /\r\n/.test(text);
-      text = text.replace(/\r\n/g, '\n');
-      edit = { name: f.name, path: f.path, orig: text, crlf: crlf };
+      const r = readText(data);
       pHide();
-      $('edtitle').textContent = '/' + f.path;
-      $('edbox').value = text;
-      gutN = 0;
-      edAskReset(); cbMsg('', '');
-      $('editor').style.display = 'block';
-      mark(f.path); updateOpen();
-      $('edbox').scrollTop = 0; $('edbox').setSelectionRange(0, 0);
+      addDoc({ origin: 'board', name: f.name, path: f.path, orig: r.text, text: r.text, crlf: r.crlf });
+      tab('ed');
       status(tr('opened', f.name));
-      $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
-      edit = null;
       pan(tr('err') + e.message);
       log('error: ' + e.message);
     }
@@ -1336,7 +1384,45 @@ async function openBoard(dev, log) {
     edUi();
   }
 
-  // Salva: first tap asks, the second one on the same button writes the file on the board
+  // Apri in the Editor tab: a file of the device, it works without the board. Where the browser has the File System Access API
+  // (Chrome on a computer, Chrome 132 or later on Android) the file is kept as a handle, so that Salva writes over the same file.
+  async function openDevFile(fl, handle) {
+    try {
+      if (!TEXT_RE.test(fl.name)) { throw new Error(tr('badtype')); }
+      if (fl.size > ED_MAX) { throw new Error(tr('toolarge', fmt(fl.size))); }
+      const ex = docs.filter(function (d) { return d.origin === 'dev' && d.name === fl.name; })[0];
+      if (ex) { showDoc(ex); } else {
+        const r = readText(new Uint8Array(await fl.arrayBuffer()));
+        addDoc({ origin: 'dev', name: fl.name, path: '', orig: r.text, text: r.text, crlf: r.crlf, handle: handle || null });
+        status(tr('opened', fl.name));
+      }
+    } catch (e) {
+      status(tr('err') + e.message);
+      log('error: ' + e.message);
+    }
+    edUi();
+  }
+  $('edOpen').onclick = async function () {
+    if (busy) { return; }
+    if (window.showOpenFilePicker) {
+      try {
+        const hs = await window.showOpenFilePicker({ multiple: false, types: [{ description: '.py, .cfg', accept: { 'text/plain': ['.py', '.cfg'] } }] });
+        await openDevFile(await hs[0].getFile(), hs[0]);
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { return; }
+        log('picker: ' + e.name + ': ' + e.message);
+      }
+    }
+    $('fOpen').click();
+  };
+  $('fOpen').onchange = async function () {
+    const inp = this, fl = inp.files[0];
+    if (fl) { await openDevFile(fl, null); }
+    inp.value = '';
+  };
+
+  // Salva: first tap asks, the second one on the same button writes the file: on the board, or downloaded on the device
   $('edSave').onclick = async function () {
     if (!edit || busy || $('edbox').value === edit.orig) { return; }
     const b = $('edSave');
@@ -1347,22 +1433,38 @@ async function openBoard(dev, log) {
     }
     clearTimeout(edAsk); edAsk = null; b.className = ''; b.textContent = tr('save');
     busy = true; edUi();
+    const d = edit;
     try {
-      const path = edit.path, name = edit.name;
-      let text = $('edbox').value;
-      if (edit.crlf) { text = text.replace(/\n/g, '\r\n'); }
-      const data = new TextEncoder().encode(text);
-      pan(tr('pup', name), 0);
-      await board.put(path, data, pbar);
-      pbar(1);
       const saved = $('edbox').value;
-      busy = false;
-      await refresh();
-      busy = true;
-      const g = entries.filter(function (x) { return x.path === path; })[0];
-      if (!g || g.size !== data.length) { throw new Error(tr('sizebad', name)); }
-      if (edit && edit.path === path) { edit.orig = saved; }
-      pan(tr('preplaced', name), 1);
+      const data = new TextEncoder().encode(d.crlf ? saved.replace(/\n/g, '\r\n') : saved);
+      if (d.origin === 'dev') {
+        let done = false;
+        if (d.handle) {
+          try {
+            const w = await d.handle.createWritable();
+            await w.write(data);
+            await w.close();
+            done = true;
+          } catch (e) { log('write: ' + e.name + ': ' + e.message); }
+        }
+        if (!done) { save(d.name, data, 'text/plain'); }
+        d.orig = saved; d.text = saved;
+        status(tr(done ? 'devsaved' : 'downloaded', d.name));
+      } else {
+        if (!board) { throw new Error(tr('nobd')); }
+        pan(tr('pup', d.name), 0);
+        await board.put(d.path, data, pbar);
+        pbar(1);
+        const k = d.path.lastIndexOf('/');
+        const g = (await board.list(k < 0 ? '' : d.path.substring(0, k))).filter(function (x) { return x.path === d.path; })[0];
+        if (!g || g.size !== data.length) { throw new Error(tr('sizebad', d.name)); }
+        busy = false;
+        await refresh();
+        busy = true;
+        d.orig = saved; d.text = saved;
+        tab('file');
+        pan(tr('preplaced', d.name), 1);
+      }
     } catch (e) {
       pan(tr('err') + e.message);
       log('error: ' + e.message);
@@ -1371,17 +1473,20 @@ async function openBoard(dev, log) {
     edUi();
   };
 
-  // Chiudi: with changes not saved the first tap asks, the second one closes and the changes are lost
+  // Chiudi: closes the tab of the file; with changes not saved the first tap asks, the second one closes and they are lost.
+  // A file of the board goes back to the Files tab.
   $('edClose').onclick = function () {
     if (!edit || busy) { return; }
-    const b = $('edClose');
-    if ($('edbox').value === edit.orig) { closeEditor(true); return; }
-    if (!edClAsk) {
-      b.className = 'del ask'; b.textContent = tr('confirm');
-      edClAsk = setTimeout(function () { edClAsk = null; b.className = 'white'; b.textContent = tr('close'); }, 4000);
-      return;
+    const d = edit, b = $('edClose');
+    if ($('edbox').value !== d.orig) {
+      if (!edClAsk) {
+        b.className = 'del ask'; b.textContent = tr('confirm');
+        edClAsk = setTimeout(function () { edClAsk = null; b.className = 'white'; b.textContent = tr('close'); }, 4000);
+        return;
+      }
     }
-    closeEditor(true);
+    dropDoc(d);
+    if (d.origin === 'board') { tab('file'); }
   };
 
   // gear: choose the language
