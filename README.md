@@ -2,7 +2,7 @@
 
 **English** | [Italiano](LEGGIMI.md)
 
-Installable web app to manage the files of a MicroPython board over a USB cable, from an Android phone (no computer needed) or from a computer with Chrome or Chromium. It has a simple editor for the board's code files, and it writes a new firmware to RP2040 boards. Tested on the **Melopero Sensei**.
+Installable web app to manage the files of a MicroPython board over a USB cable, from an Android phone (no computer needed) or from a computer with Chrome or Chromium. It has a simple text editor for the files on the board and on the phone or computer, and it writes a new firmware to RP2040 boards. Tested on the **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
@@ -20,7 +20,7 @@ Save it as docs/anteprima.png and remove the comment marks around the line below
 
 - **Files tab** ("File"): all the files and folders on the board. Enter a folder with "Apri" and go back with "Indietro". Files are downloaded with "Scarica"; files and folders are deleted with "Elimina" (deleting a folder also deletes its contents). "Upload" sends a file from the phone into the open folder and replaces a file with the same name.
 - **Images**: the screenshots (`.bmp`, 24 bit) the board saves with A+B are in the file list like any other file. "Apri" shows a preview at the top of the page and the button turns white and reads "Chiudi": press it to close the preview. "Scarica" downloads the image without opening it.
-- **Editor**: `.py` and `.cfg` files have a "Modifica" (Edit) button that opens them in a simple text editor, to change the code on the board. See "Editing code files" below.
+- **Editor tab**: opens text files, from the board or from the phone or computer, in a simple editor, to change the code. See "Editor tab" below.
 - **Bottom panel**: shows the name of the last file downloaded, uploaded or deleted, with a progress bar. It stays until you close it or start another operation.
 - **Firmware tab** ("Firmware"): writes a new firmware (a `.uf2` file) to an RP2040 board straight from the phone. See "Writing a firmware" below.
 
@@ -32,7 +32,7 @@ Save it as docs/immagini.png and remove the comment marks around the line below.
 -->
 
 <!--
-IMAGE 2b: the editor open on a `.py` file, with the bar (Commenta, Decommenta, line number) and the Chiudi and Salva buttons.
+IMAGE 2b: the Editor tab with a few files open (the tabs row), the bar (Commenta, Decommenta, line number) and the Chiudi and Salva buttons.
 Save it as docs/editor.png and remove the comment marks around the line below.
 
 ![Editor](docs/editor.png)
@@ -86,7 +86,7 @@ Save it as docs/installa.png and remove the comment marks around the line below.
 
 1. Connect the board to the phone or the computer with the cable.
 2. Press **Connetti** (Connect) and pick the board in Chrome's list. On a computer the list shows the serial ports and is always shown: pick the board's port (on Linux it is `ttyACM0`).
-3. Choose the tab: **File** (Files) or **Firmware**.
+3. Choose the tab: **File** (Files), **Firmware** or **Editor**.
 4. **Aggiorna** (Refresh) reloads the list from the board. **Riavvia** (Restart) restarts it to the menu and disconnects the app (press Connetti again to reconnect).
 5. While connected the button reads **Disconnetti** (Disconnect): press it to close the connection.
 
@@ -94,17 +94,20 @@ To delete, press **Elimina** (Delete) and then the same button again when it rea
 
 On a computer, a serial port can be open in one program at a time. Thonny and picocom can be used too, but one at a time with the app: press **Disconnetti** in the app before using them, and close them before pressing Connetti.
 
-## Editing code files
+## Editor tab
 
-Files ending in `.py` and `.cfg` (the ones the board reads) have a **Modifica** button. It opens the file in a simple editor, with line numbers. The button reads **Chiudi** while the file is open.
+The **Editor** tab is a simple text editor for the files on the board and for the files on the phone or the computer (the "device"). It opens text files (UTF-8), such as `.py`, `.cfg`, `.csv` or `.txt`. Other files, such as images or sound, are refused.
 
-- **Commenta** puts a `#` at the start of the selected lines (or of the line where the cursor is). **Decommenta** takes it away.
+- **A file of the board:** in the File tab press **Apri** (Open) on the file. It opens in the Editor tab. (`.bmp` images open as a preview instead.)
+- **A file of the device:** in the Editor tab press **Apri**. The browser asks for the file. This works without the board connected.
+- Several files can be open together, one tab each. The tab says where the file is: **Board** (**Scheda** in Italian) for the board, or **Android**, **Linux**, **Windows**, **macOS** or **iOS** for the device. The text stays in memory while the app is open: changing tab loses nothing, and a file that is already open is not read again.
+- **Commenta** (Comment) puts a `#` at the start of the selected lines (or of the line where the cursor is). **Decommenta** takes it away.
 - **Tab** indents and **Maiusc+Tab** (Shift+Tab) takes the indent away, for one line or for all the selected lines. **Invio** (Enter) starts the new line with the same indent. The indent used is the one the file already has.
 - The number box and **Vai alla riga** (Go to line) take you to a line and select it.
-- **Salva** (Save) is active only when the file has changed. Press it and then the same button again when it reads **Confermi?**: the file is written to the board and its size is checked. Undo works as in any text field.
-- **Chiudi** closes the editor. If there are changes not saved it asks **Confermi?** first, and the changes are lost.
+- **Salva** (Save) is active only when the file has changed. Press it and then the same button again when it reads **Confermi?**. A file of the board is written to the board, its size is checked, and the app goes back to the File tab. A file of the device is written over the original file where the browser allows it (Chrome on a computer, Chrome 132 or later on Android); otherwise a copy is downloaded, with a new number in the name if the file already exists. The result is written above the text: "salvato" (saved) or "scaricato" (downloaded). After saving, the file stays open in the Editor tab, so that if the code does not work you do not have to open it again.
+- **Chiudi** (Close) closes the tab of the file. With changes not saved it asks **Confermi?** first, and the changes are lost. A file of the board goes back to the File tab.
 
-While a file with unsaved changes is open, the app does not let you download, delete or leave the folder: save or close first. Files over 200 KB and files that are not UTF-8 text are not opened. The editor has no search, colours or other options, on purpose: it is for small changes to the code.
+If you disconnect the board, the open files stay open, but saving a file of the board needs the board connected. Deleting a file from the board closes its tab. The editor has no search, colours or other options, on purpose: it is for small changes to the code.
 
 ## Writing a firmware
 

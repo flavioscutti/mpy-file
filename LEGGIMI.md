@@ -2,7 +2,7 @@
 
 [English](README.md) | **Italiano**
 
-Pagina web installabile per gestire i file di una scheda MicroPython via cavo USB, da un telefono Android (senza computer) o da un computer con Chrome o Chromium. Ha un semplice editor per i file di codice della scheda e scrive un nuovo firmware nelle schede RP2040. Provata su **Melopero Sensei**.
+Pagina web installabile per gestire i file di una scheda MicroPython via cavo USB, da un telefono Android (senza computer) o da un computer con Chrome o Chromium. Ha un semplice editor di testo per i file della scheda e del telefono o computer, e scrive un nuovo firmware nelle schede RP2040. Provata su **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
@@ -20,7 +20,7 @@ Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto
 
 - **Tab File**: tutti i file e le cartelle della scheda. Si entra in una cartella con Apri e si torna indietro con Indietro. I file si scaricano (Scarica), file e cartelle si eliminano (Elimina: con la cartella va via anche il contenuto). Upload carica un file dal telefono nella cartella aperta, e sostituisce un file con lo stesso nome.
 - **Immagini**: gli screenshot (`.bmp`, 24 bit) che la scheda salva con A+B stanno nell'elenco come tutti gli altri file. Apri mostra l'anteprima in alto nella pagina e il tasto diventa bianco e si chiama Chiudi: premilo per chiudere l'anteprima. Scarica scarica l'immagine senza aprirla.
-- **Editor**: i file `.py` e `.cfg` hanno il tasto Modifica, che li apre in un semplice editor di testo per cambiare il codice sulla scheda. Vedi "Modificare i file di codice" qui sotto.
+- **Tab Editor**: apre i file di testo, della scheda o del telefono o computer, in un semplice editor, per cambiare il codice. Vedi "Tab Editor" qui sotto.
 - **Pannello in basso**: mostra il nome dell'ultimo file scaricato, caricato o eliminato, con la barra di avanzamento. Resta fino a quando lo chiudi o fai un'altra operazione.
 - **Tab Firmware**: scrive un nuovo firmware (un file `.uf2`) in una scheda RP2040 direttamente dal telefono. Vedi "Scrivere un firmware" qui sotto.
 
@@ -32,7 +32,7 @@ Salvala come docs/immagini.png e togli i segni di commento dalla riga qui sotto.
 -->
 
 <!--
-IMMAGINE 2b: l'editor aperto su un file `.py`, con la barra (Commenta, Decommenta, numero di riga) e i tasti Chiudi e Salva.
+IMMAGINE 2b: la tab Editor con alcuni file aperti (la riga dei tab), la barra (Commenta, Decommenta, numero di riga) e i tasti Chiudi e Salva.
 Salvala come docs/editor.png e togli i segni di commento dalla riga qui sotto.
 
 ![Editor](docs/editor.png)
@@ -86,7 +86,7 @@ Salvala come docs/installa.png e togli i segni di commento dalla riga qui sotto.
 
 1. Collega la scheda al telefono o al computer con il cavo.
 2. Premi **Connetti** e scegli la scheda nell'elenco di Chrome. Su un computer l'elenco mostra le porte seriali e compare sempre: scegli la porta della scheda (su Linux e `ttyACM0`).
-3. Scegli la tab: **File** o **Firmware**.
+3. Scegli la tab: **File**, **Firmware** o **Editor**.
 4. **Aggiorna** rilegge l'elenco dalla scheda. **Riavvia** la fa ripartire dal menu e scollega l'app (per riconnetterti premi di nuovo Connetti).
 5. Quando sei connesso il tasto si chiama **Disconnetti**: premilo per chiudere il collegamento.
 
@@ -94,17 +94,20 @@ Per eliminare, premi **Elimina** e poi di nuovo lo stesso tasto quando diventa *
 
 Su un computer la porta seriale puo essere aperta da un solo programma alla volta. Si possono usare anche Thonny e picocom, ma uno alla volta insieme all'app: prima di usarli premi **Disconnetti** nell'app, e chiudili prima di premere Connetti.
 
-## Modificare i file di codice
+## Tab Editor
 
-I file che finiscono in `.py` e `.cfg` (quelli che legge la scheda) hanno il tasto **Modifica**. Apre il file in un semplice editor, con i numeri di riga. Il tasto si chiama **Chiudi** finche il file e aperto.
+La tab **Editor** e un semplice editor di testo per i file della scheda e per i file del telefono o del computer (il "dispositivo"). Apre file di testo (UTF-8), come `.py`, `.cfg`, `.csv` o `.txt`. Gli altri file, come immagini o suoni, vengono rifiutati.
 
+- **Un file della scheda:** nella tab File premi **Apri** sul file. Si apre nella tab Editor. (Le immagini `.bmp` si aprono invece come anteprima.)
+- **Un file del dispositivo:** nella tab Editor premi **Apri**. Il browser chiede il file. Funziona anche senza la scheda collegata.
+- Si possono tenere aperti piu file insieme, uno per ogni tab. La tab dice dove sta il file: **Scheda** per la scheda, oppure **Android**, **Linux**, **Windows**, **macOS** o **iOS** per il dispositivo. Il testo resta in memoria finche l'app e aperta: cambiando tab non si perde nulla, e un file gia aperto non viene riletto.
 - **Commenta** mette un `#` all'inizio delle righe selezionate (o della riga dove sta il cursore). **Decommenta** lo toglie.
 - **Tab** fa il rientro e **Maiusc+Tab** lo toglie, per una riga o per tutte le righe selezionate. **Invio** va a capo con lo stesso rientro. Il rientro usato e quello che il file ha gia.
 - La casella del numero e **Vai alla riga** portano a una riga e la selezionano.
-- **Salva** e attivo solo se il file e cambiato. Premilo e poi di nuovo lo stesso tasto quando diventa **Confermi?**: il file viene scritto sulla scheda e se ne controlla la dimensione. Annulla funziona come in qualsiasi campo di testo.
-- **Chiudi** chiude l'editor. Se ci sono modifiche non salvate chiede prima **Confermi?**, e le modifiche vanno perse.
+- **Salva** e attivo solo se il file e cambiato. Premilo e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Un file della scheda viene scritto sulla scheda, se ne controlla la dimensione e l'app torna alla tab File. Un file del dispositivo viene scritto sopra il file originale dove il browser lo permette (Chrome su un computer, Chrome 132 o successivo su Android); altrimenti si scarica una copia, con un numero nel nome se il file esiste gia. L'esito e scritto sopra il testo: "salvato" o "scaricato". Dopo il salvataggio il file resta aperto nella tab Editor, cosi se il codice non funziona non devi riaprirlo.
+- **Chiudi** chiude la tab del file. Se ci sono modifiche non salvate chiede prima **Confermi?**, e le modifiche vanno perse. Un file della scheda torna alla tab File.
 
-Finche e aperto un file con modifiche non salvate l'app non lascia scaricare, eliminare o uscire dalla cartella: prima salva o chiudi. I file sopra i 200 KB e quelli che non sono testo UTF-8 non si aprono. L'editor non ha ricerca, colori o altre opzioni, di proposito: serve per piccole modifiche al codice.
+Se scolleghi la scheda i file aperti restano aperti, ma per salvare un file della scheda serve la scheda collegata. Eliminando un file dalla scheda se ne chiude la tab. L'editor non ha ricerca, colori o altre opzioni, di proposito: serve per piccole modifiche al codice.
 
 ## Scrivere un firmware
 
