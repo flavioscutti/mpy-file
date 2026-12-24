@@ -2,7 +2,7 @@
 
 [English](README.md) | **Italiano**
 
-Pagina web installabile su Android per gestire i file di una scheda MicroPython via cavo USB, senza computer, e per scrivere un nuovo firmware nelle schede RP2040. Provata su **Melopero Sensei**.
+Pagina web installabile per gestire i file di una scheda MicroPython via cavo USB, da un telefono Android (senza computer) o da un computer con Chrome o Chromium. Ha un semplice editor per i file di codice della scheda e scrive un nuovo firmware nelle schede RP2040. Provata su **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
@@ -20,6 +20,7 @@ Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto
 
 - **Tab File**: tutti i file e le cartelle della scheda. Si entra in una cartella con Apri e si torna indietro con Indietro. I file si scaricano (Scarica), file e cartelle si eliminano (Elimina: con la cartella va via anche il contenuto). Upload carica un file dal telefono nella cartella aperta, e sostituisce un file con lo stesso nome.
 - **Immagini**: gli screenshot (`.bmp`, 24 bit) che la scheda salva con A+B stanno nell'elenco come tutti gli altri file. Apri mostra l'anteprima in alto nella pagina e il tasto diventa bianco e si chiama Chiudi: premilo per chiudere l'anteprima. Scarica scarica l'immagine senza aprirla.
+- **Editor**: i file `.py` e `.cfg` hanno il tasto Modifica, che li apre in un semplice editor di testo per cambiare il codice sulla scheda. Vedi "Modificare i file di codice" qui sotto.
 - **Pannello in basso**: mostra il nome dell'ultimo file scaricato, caricato o eliminato, con la barra di avanzamento. Resta fino a quando lo chiudi o fai un'altra operazione.
 - **Tab Firmware**: scrive un nuovo firmware (un file `.uf2`) in una scheda RP2040 direttamente dal telefono. Vedi "Scrivere un firmware" qui sotto.
 
@@ -28,6 +29,13 @@ IMMAGINE 2: la tab File con l'anteprima di un'immagine aperta: il tasto Chiudi i
 Salvala come docs/immagini.png e togli i segni di commento dalla riga qui sotto.
 
 ![Anteprima immagine](docs/immagini.png)
+-->
+
+<!--
+IMMAGINE 2b: l'editor aperto su un file `.py`, con la barra (Commenta, Decommenta, numero di riga) e i tasti Chiudi e Salva.
+Salvala come docs/editor.png e togli i segni di commento dalla riga qui sotto.
+
+![Editor](docs/editor.png)
 -->
 
 <!--
@@ -53,8 +61,10 @@ Salvala come docs/firmware.png e togli i segni di commento dalla riga qui sotto.
 
 ## Cosa serve
 
-- Un telefono o tablet **Android con Chrome**. Il collegamento USB si fa con WebUSB, che c'e solo nei browser basati su Chrome: Firefox e Safari non lo hanno.
-- Un cavo USB che colleghi la scheda al telefono.
+- **Android**: un telefono o tablet con Chrome. Il collegamento USB si fa con WebUSB, che c'e solo nei browser basati su Chrome.
+- **Computer**: Chrome o Chromium. Il collegamento usa la porta seriale della scheda (Web Serial). Provato con Chromium su Raspberry Pi; Chrome su Windows e macOS dovrebbe funzionare uguale, ma non e stato provato.
+- Non supportati: Firefox, Safari e, su iPhone e iPad, qualsiasi browser (iOS non ha ne WebUSB ne Web Serial).
+- Un cavo USB che colleghi la scheda al telefono o al computer.
 - Una scheda con il firmware MicroPython che ha la porta seriale USB. Sulla Melopero Sensei e quello di Melopero o quello ricompilato: gli screenshot con A+B e lo spazio per i file piu grande sono del firmware ricompilato.
 
 ## Come si installa
@@ -74,26 +84,61 @@ Salvala come docs/installa.png e togli i segni di commento dalla riga qui sotto.
 
 ## Come si usa
 
-1. Collega la scheda al telefono con il cavo.
-2. Premi **Connetti** e scegli la scheda nell'elenco di Chrome.
+1. Collega la scheda al telefono o al computer con il cavo.
+2. Premi **Connetti** e scegli la scheda nell'elenco di Chrome. Su un computer l'elenco mostra le porte seriali e compare sempre: scegli la porta della scheda (su Linux e `ttyACM0`).
 3. Scegli la tab: **File** o **Firmware**.
-4. **Aggiorna** rilegge l'elenco dalla scheda. **Riavvia la scheda** la fa ripartire dal menu e scollega l'app (per riconnetterti premi di nuovo Connetti).
+4. **Aggiorna** rilegge l'elenco dalla scheda. **Riavvia** la fa ripartire dal menu e scollega l'app (per riconnetterti premi di nuovo Connetti).
+5. Quando sei connesso il tasto si chiama **Disconnetti**: premilo per chiudere il collegamento.
 
 Per eliminare, premi **Elimina** e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Se non lo premi entro 4 secondi l'eliminazione si annulla.
+
+Su un computer la porta seriale puo essere aperta da un solo programma alla volta. Si possono usare anche Thonny e picocom, ma uno alla volta insieme all'app: prima di usarli premi **Disconnetti** nell'app, e chiudili prima di premere Connetti.
+
+## Modificare i file di codice
+
+I file che finiscono in `.py` e `.cfg` (quelli che legge la scheda) hanno il tasto **Modifica**. Apre il file in un semplice editor, con i numeri di riga. Il tasto si chiama **Chiudi** finche il file e aperto.
+
+- **Commenta** mette un `#` all'inizio delle righe selezionate (o della riga dove sta il cursore). **Decommenta** lo toglie.
+- **Tab** fa il rientro e **Maiusc+Tab** lo toglie, per una riga o per tutte le righe selezionate. **Invio** va a capo con lo stesso rientro. Il rientro usato e quello che il file ha gia.
+- La casella del numero e **Vai alla riga** portano a una riga e la selezionano.
+- **Salva** e attivo solo se il file e cambiato. Premilo e poi di nuovo lo stesso tasto quando diventa **Confermi?**: il file viene scritto sulla scheda e se ne controlla la dimensione. Annulla funziona come in qualsiasi campo di testo.
+- **Chiudi** chiude l'editor. Se ci sono modifiche non salvate chiede prima **Confermi?**, e le modifiche vanno perse.
+
+Finche e aperto un file con modifiche non salvate l'app non lascia scaricare, eliminare o uscire dalla cartella: prima salva o chiudi. I file sopra i 200 KB e quelli che non sono testo UTF-8 non si aprono. L'editor non ha ricerca, colori o altre opzioni, di proposito: serve per piccole modifiche al codice.
 
 ## Scrivere un firmware
 
 Android non mostra il disco che una scheda RP2040 offre in modalita boot, quindi il modo solito (copiarci sopra il file `.uf2`) dal telefono non si puo fare. L'app parla invece direttamente con il boot loader del chip, via USB.
 
 1. Tieni il file `.uf2` del firmware da scrivere, **e quello che hai adesso**: serve per tornare indietro.
-2. Collega la scheda e premi **Connetti**. Poi, nella tab Firmware, premi **Riavvia in modalita boot**. La scheda riparte in modalita boot e l'app si scollega.
+2. Collega la scheda e premi **Connetti**. Poi, nella tab Firmware, premi **Riavvia in modalita boot**. La scheda riparte in modalita boot e l'app si scollega. Lo stesso tasto ora si chiama **Disconnetti**: vedi sotto.
 3. Premi **Scegli il firmware (.uf2)** e scegli il file. L'app controlla che sia un file valido per RP2040.
 4. Premi **Scrivi il firmware** e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Chrome chiede di scegliere la scheda: scegli **RP2 Boot**.
 5. L'app cancella la Flash, scrive, rilegge tutto e lo confronta con il file. La barra e il log mostrano cosa sta succedendo, blocco per blocco. Se tutto coincide la scheda riparte da sola.
 
+**Disconnetti** e il modo di uscire dalla modalita boot senza scollegare il cavo: la scheda riparte come al solito, e poi premi **Connetti** per tornare ai file. Se l'app non conosce gia la scheda, Chrome chiede di sceglierla (**RP2 Boot**).
+
 **Verifica** e facoltativo: si collega alla scheda in modalita boot e mostra alcuni byte letti, solo per vedere che risponde. Non scrive nulla.
 
 Se qualcosa va storto, scollega la scheda e rimettila in modalita boot da capo prima di riprovare (il boot loader sta nella ROM del chip: una scrittura andata male non blocca la scheda, e puoi sempre riscrivere il vecchio firmware). Per ora si scrivono solo schede RP2040.
+
+## Su un computer Linux: permesso USB
+
+Su un computer, Chrome o Chromium apre la porta seriale della scheda (Web Serial) per gestire i file. Per **scrivere un firmware** l'app parla con la scheda in modalita boot via USB, e su Linux il browser ha bisogno del permesso di aprire quel dispositivo. Senza, Chromium mostra `SecurityError: Failed to execute 'open' on 'USBDevice': Access denied`.
+
+Su un computer si puo scrivere un firmware anche senza l'app: in modalita boot la scheda compare come disco (RPI-RP2) e ci si copia sopra il file `.uf2`, senza nessuna regola. L'app c'e perche con quel metodo non si capisce cosa sta succedendo: la finestra si chiude e la scheda riparte. Con l'app la barra e il log mostrano ogni passo. Se scrivi il firmware dall'app su Linux, la regola qui sotto serve.
+
+Il permesso si da una volta sola, con una regola udev. In un terminale:
+
+```
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", MODE="0666"' | sudo tee /etc/udev/rules.d/99-rp2040.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+Questo crea il file `/etc/udev/rules.d/99-rp2040.rules` con quell'unica riga: permette a tutti gli utenti di aprire i dispositivi USB del produttore `2e8a` (i chip Raspberry Pi RP2040). Poi scollega la scheda e ricollegala.
+
+La regola non tocca la porta seriale della scheda (`/dev/ttyACM0`), quindi Thonny e picocom continuano a funzionare, uno alla volta insieme all'app: prima di usarli premi **Disconnetti** nell'app.
 
 ## Schede compatibili
 
@@ -106,17 +151,17 @@ Se qualcosa va storto, scollega la scheda e rimettila in modalita boot da capo p
 - MicroPython, non CircuitPython.
 - USB seriale nativa. Le schede con chip ponte (CH340, CP2102, FTDI) non vengono riconosciute.
 - Comandi standard di MicroPython (`os`, `binascii`) e RAM sufficiente per pezzi da 2 KB.
-- Chrome su Android, o un browser con WebUSB.
+- Chrome su Android (WebUSB), o Chrome o Chromium su un computer (Web Serial).
 
 Se la provi su un'altra scheda, fammelo sapere e la aggiungo a quelle provate.
 
 ## Da sapere
 
-- Quando ti connetti, l'app ferma il programma che sta girando sulla scheda (come fa Thonny), perche deve parlare con l'interprete. Per tornare al menu usa **Riavvia la scheda**, oppure il tasto RS.
+- Quando ti connetti, l'app ferma il programma che sta girando sulla scheda (come fa Thonny), perche deve parlare con l'interprete. Per tornare al menu usa **Riavvia**, oppure il tasto RS.
 - I nomi di file e cartelle possono avere solo lettere, cifre, spazio e i segni `. _ - /`. Nomi con altri caratteri vengono rifiutati.
 - Upload e download viaggiano a pezzi piccoli e verificano la dimensione alla fine: un file grande richiede un po' di tempo.
 - L'anteprima delle immagini funziona con i `.bmp` a 24 bit, il formato degli screenshot della scheda.
-- L'interfaccia e in italiano o in inglese: si sceglie con il tasto ingranaggio in alto a destra.
+- L'interfaccia e in italiano o in inglese: si sceglie con il tasto ingranaggio in alto a destra. Lo stesso pannello mostra l'autore, l'indirizzo GitHub e la licenza.
 
 ## File del repository
 

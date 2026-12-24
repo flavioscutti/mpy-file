@@ -2,7 +2,7 @@
 
 **English** | [Italiano](LEGGIMI.md)
 
-Installable web app for Android to manage the files of a MicroPython board over a USB cable, no computer needed, and to write a new firmware to RP2040 boards. Tested on the **Melopero Sensei**.
+Installable web app to manage the files of a MicroPython board over a USB cable, from an Android phone (no computer needed) or from a computer with Chrome or Chromium. It has a simple editor for the board's code files, and it writes a new firmware to RP2040 boards. Tested on the **Melopero Sensei**.
 
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
@@ -20,6 +20,7 @@ Save it as docs/anteprima.png and remove the comment marks around the line below
 
 - **Files tab** ("File"): all the files and folders on the board. Enter a folder with "Apri" and go back with "Indietro". Files are downloaded with "Scarica"; files and folders are deleted with "Elimina" (deleting a folder also deletes its contents). "Upload" sends a file from the phone into the open folder and replaces a file with the same name.
 - **Images**: the screenshots (`.bmp`, 24 bit) the board saves with A+B are in the file list like any other file. "Apri" shows a preview at the top of the page and the button turns white and reads "Chiudi": press it to close the preview. "Scarica" downloads the image without opening it.
+- **Editor**: `.py` and `.cfg` files have a "Modifica" (Edit) button that opens them in a simple text editor, to change the code on the board. See "Editing code files" below.
 - **Bottom panel**: shows the name of the last file downloaded, uploaded or deleted, with a progress bar. It stays until you close it or start another operation.
 - **Firmware tab** ("Firmware"): writes a new firmware (a `.uf2` file) to an RP2040 board straight from the phone. See "Writing a firmware" below.
 
@@ -28,6 +29,13 @@ IMAGE 2: the Files tab with an image preview open: the "Chiudi" button in white 
 Save it as docs/immagini.png and remove the comment marks around the line below.
 
 ![Image preview](docs/immagini.png)
+-->
+
+<!--
+IMAGE 2b: the editor open on a `.py` file, with the bar (Commenta, Decommenta, line number) and the Chiudi and Salva buttons.
+Save it as docs/editor.png and remove the comment marks around the line below.
+
+![Editor](docs/editor.png)
 -->
 
 <!--
@@ -53,8 +61,10 @@ Save it as docs/firmware.png and remove the comment marks around the line below.
 
 ## Requirements
 
-- An **Android phone or tablet with Chrome**. The USB connection uses WebUSB, which exists only in Chrome-based browsers: Firefox and Safari do not have it.
-- A USB cable connecting the board to the phone.
+- **Android**: a phone or tablet with Chrome. The USB connection uses WebUSB, which exists only in Chrome-based browsers.
+- **Computer**: Chrome or Chromium. The connection uses the board's serial port (Web Serial). Tested with Chromium on a Raspberry Pi; Chrome on Windows and macOS should work the same, but it has not been tried.
+- Not supported: Firefox, Safari and, on iPhone and iPad, any browser (iOS has neither WebUSB nor Web Serial).
+- A USB cable connecting the board to the phone or the computer.
 - A board running MicroPython firmware with the USB serial port. On the Melopero Sensei this is Melopero's firmware or the recompiled one: screenshots with A+B and the larger file area come with the recompiled firmware.
 
 ## Installing
@@ -74,26 +84,61 @@ Save it as docs/installa.png and remove the comment marks around the line below.
 
 ## Using it
 
-1. Connect the board to the phone with the cable.
-2. Press **Connetti** (Connect) and pick the board in Chrome's list.
+1. Connect the board to the phone or the computer with the cable.
+2. Press **Connetti** (Connect) and pick the board in Chrome's list. On a computer the list shows the serial ports and is always shown: pick the board's port (on Linux it is `ttyACM0`).
 3. Choose the tab: **File** (Files) or **Firmware**.
-4. **Aggiorna** (Refresh) reloads the list from the board. **Riavvia la scheda** (Restart the board) restarts it to the menu and disconnects the app (press Connetti again to reconnect).
+4. **Aggiorna** (Refresh) reloads the list from the board. **Riavvia** (Restart) restarts it to the menu and disconnects the app (press Connetti again to reconnect).
+5. While connected the button reads **Disconnetti** (Disconnect): press it to close the connection.
 
 To delete, press **Elimina** (Delete) and then the same button again when it reads **Confermi?** (Confirm?). If you do not press it within 4 seconds the deletion is cancelled.
+
+On a computer, a serial port can be open in one program at a time. Thonny and picocom can be used too, but one at a time with the app: press **Disconnetti** in the app before using them, and close them before pressing Connetti.
+
+## Editing code files
+
+Files ending in `.py` and `.cfg` (the ones the board reads) have a **Modifica** button. It opens the file in a simple editor, with line numbers. The button reads **Chiudi** while the file is open.
+
+- **Commenta** puts a `#` at the start of the selected lines (or of the line where the cursor is). **Decommenta** takes it away.
+- **Tab** indents and **Maiusc+Tab** (Shift+Tab) takes the indent away, for one line or for all the selected lines. **Invio** (Enter) starts the new line with the same indent. The indent used is the one the file already has.
+- The number box and **Vai alla riga** (Go to line) take you to a line and select it.
+- **Salva** (Save) is active only when the file has changed. Press it and then the same button again when it reads **Confermi?**: the file is written to the board and its size is checked. Undo works as in any text field.
+- **Chiudi** closes the editor. If there are changes not saved it asks **Confermi?** first, and the changes are lost.
+
+While a file with unsaved changes is open, the app does not let you download, delete or leave the folder: save or close first. Files over 200 KB and files that are not UTF-8 text are not opened. The editor has no search, colours or other options, on purpose: it is for small changes to the code.
 
 ## Writing a firmware
 
 Android does not show the disk that an RP2040 board offers in boot mode, so the usual way (copying the `.uf2` file onto it) is not possible from the phone. The app talks to the chip's boot loader directly over USB instead.
 
 1. Keep the `.uf2` file of the firmware you want to write, **and the one you have now**: it is how you go back.
-2. Connect the board and press **Connetti**. Then, in the Firmware tab, press **Riavvia in modalita boot** (Restart in boot mode). The board restarts in boot mode and the app disconnects.
+2. Connect the board and press **Connetti**. Then, in the Firmware tab, press **Riavvia in modalita boot** (Restart in boot mode). The board restarts in boot mode and the app disconnects. The same button now reads **Disconnetti**: see below.
 3. Press **Scegli il firmware (.uf2)** and pick the file. The app checks that it is a valid file for RP2040.
 4. Press **Scrivi il firmware** (Write the firmware) and then the same button again when it reads **Confermi?** (Confirm?). Chrome asks to pick the board: choose **RP2 Boot**.
 5. The app erases the flash, writes it, reads everything back and compares it with the file. The bar and the log show what is happening, block by block. If everything matches, the board restarts by itself.
 
+**Disconnetti** (Disconnect) is the way out of boot mode without unplugging the cable: it restarts the board as usual, and then you press **Connetti** to go back to the files. If the board is not already known to the app, Chrome asks to pick it (**RP2 Boot**).
+
 **Verifica** (Check) is optional: it connects to the board in boot mode and shows a few bytes read from it, only to see that it answers. It writes nothing.
 
 If something goes wrong, unplug the board and put it in boot mode again from scratch before trying again (the boot loader is in the chip's ROM: a failed write cannot lock the board, and you can always write the old firmware back). Only RP2040 boards can be written for now.
+
+## On a Linux computer: USB permission
+
+On a computer, Chrome or Chromium opens the board's serial port (Web Serial) to manage the files. To **write a firmware**, the app talks to the board in boot mode over USB, and on Linux the browser needs permission to open that device. Without it, Chromium shows `SecurityError: Failed to execute 'open' on 'USBDevice': Access denied`.
+
+You can also write a firmware on a computer without the app: in boot mode the board shows up as a disk (RPI-RP2) and you copy the `.uf2` file onto it, with no rule needed. The app is there because, with that method, you cannot tell what is happening: the window closes and the board restarts. With the app, the bar and the log show every step. If you write the firmware from the app on Linux, the rule below is needed.
+
+The permission is given once, with a udev rule. In a terminal:
+
+```
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", MODE="0666"' | sudo tee /etc/udev/rules.d/99-rp2040.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+This creates the file `/etc/udev/rules.d/99-rp2040.rules` with that single line: it lets every user open the USB devices of vendor `2e8a` (Raspberry Pi RP2040 chips). Then unplug the board and plug it in again.
+
+The rule does not touch the board's serial port (`/dev/ttyACM0`), so Thonny and picocom keep working, one at a time with the app: press **Disconnetti** in the app before using them.
 
 ## Compatible boards
 
@@ -106,17 +151,17 @@ If something goes wrong, unplug the board and put it in boot mode again from scr
 - MicroPython, not CircuitPython.
 - Native USB serial. Boards with a USB-serial bridge chip (CH340, CP2102, FTDI) are not recognised.
 - Standard MicroPython commands (`os`, `binascii`) and enough RAM for 2 KB chunks.
-- Chrome on Android, or a browser with WebUSB.
+- Chrome on Android (WebUSB), or Chrome or Chromium on a computer (Web Serial).
 
 If you try it on another board, let me know and I will add it to the tested ones.
 
 ## Good to know
 
-- When you connect, the app stops the program running on the board (as Thonny does), because it has to talk to the interpreter. To get back to the menu use **Riavvia la scheda**, or the RS button.
+- When you connect, the app stops the program running on the board (as Thonny does), because it has to talk to the interpreter. To get back to the menu use **Riavvia**, or the RS button.
 - File and folder names may only contain letters, digits, spaces and the characters `. _ - /`. Names with other characters are refused.
 - Uploads and downloads go in small chunks and check the size at the end: a large file takes a while.
 - Image previews work with 24-bit `.bmp` files, the format of the board's screenshots.
-- The interface is in English or Italian: choose with the gear button at the top right.
+- The interface is in English or Italian: choose with the gear button at the top right. The same panel shows the author, the GitHub address and the license.
 
 ## Files in this repository
 
