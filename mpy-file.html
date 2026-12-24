@@ -281,9 +281,17 @@ Board.prototype.bootloader = async function () {
 };
 
 // ---- PICOBOOT: the vendor-specific USB interface of the RP2040/RP2350 ROM boot loader ----
-function Pico(dev, itf, epIn, epOut) { this.dev = dev; this.itf = itf; this.epIn = epIn; this.epOut = epOut; this.token = 1; }
+// a USB request that never returns would leave the page waiting for ever: give up after ms and say at which step
+function withTimeout(p, ms, name) {
+  return new Promise(function (res, rej) {
+    const t = setTimeout(function () { rej(new Error('no answer from the board at step: ' + name)); }, ms);
+    p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+  });
+}
+function Pico(dev, itf, epIn, epOut, log) { this.dev = dev; this.itf = itf; this.epIn = epIn; this.epOut = epOut; this.token = 1; this.log = log || function () {}; }
+Pico.prototype.step = function (name, p) { this.log('boot step: ' + name); return withTimeout(p, 4000, name); };
 Pico.prototype.reset = async function () {
-  const r = await this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: this.itf });
+  const r = await this.step('interface reset', this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: this.itf }));
   if (r.status !== 'ok') { throw new Error('boot interface reset: ' + r.status); }
 };
 // one command: 32 bytes on the OUT endpoint; args: up to 16 bytes
@@ -292,7 +300,7 @@ Pico.prototype.command = async function (id, size, args, xferLen) {
   v.setUint32(0, 0x431fd10b, true); v.setUint32(4, this.token++, true);
   b[8] = id; b[9] = size; v.setUint32(12, xferLen, true);
   b.set(args, 16);
-  const r = await this.dev.transferOut(this.epOut, b);
+  const r = await this.step('send command', this.dev.transferOut(this.epOut, b));
   if (r.status !== 'ok') { throw new Error('boot command: ' + r.status); }
 };
 // read len bytes at an address of the chip (ROM, RAM or flash)
@@ -302,22 +310,23 @@ Pico.prototype.read = async function (addr, len) {
   await this.command(0x84, 8, a, len);
   const out = new Uint8Array(len); let got = 0;
   while (got < len) {
-    const r = await this.dev.transferIn(this.epIn, Math.min(len - got, 4096));
+    const r = await this.step('read data', this.dev.transferIn(this.epIn, Math.min(len - got, 4096)));
     if (r.status !== 'ok' || r.data.byteLength === 0) { throw new Error('boot read: ' + r.status); }
     out.set(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), got);
     got += r.data.byteLength;
   }
-  const k = await this.dev.transferOut(this.epOut, new Uint8Array(0));   // acknowledge
+  const k = await this.step('acknowledge', this.dev.transferOut(this.epOut, new Uint8Array(0)));
   if (k.status !== 'ok') { throw new Error('boot acknowledge: ' + k.status); }
   return out;
 };
 Pico.prototype.close = async function () {
-  try { await this.dev.releaseInterface(this.itf); } catch (e) { }
-  try { await this.dev.close(); } catch (e) { }
+  try { await withTimeout(this.dev.releaseInterface(this.itf), 2000, 'release'); } catch (e) { }
+  try { await withTimeout(this.dev.close(), 2000, 'close'); } catch (e) { }
 };
 async function openPico(dev, log) {
-  await dev.open();
-  if (dev.configuration === null) { await dev.selectConfiguration(1); }
+  log('boot step: open');
+  await withTimeout(dev.open(), 4000, 'open');
+  if (dev.configuration === null) { log('boot step: select configuration'); await withTimeout(dev.selectConfiguration(1), 4000, 'select configuration'); }
   let itf = null, epIn = null, epOut = null;
   dev.configuration.interfaces.forEach(function (x) {
     const a = x.alternates[0];
@@ -331,10 +340,13 @@ async function openPico(dev, log) {
       if (i !== null && o !== null) { itf = x.interfaceNumber; epIn = i; epOut = o; }
     }
   });
-  if (itf === null) { await dev.close(); throw new Error('no boot loader interface found on this device'); }
-  await dev.claimInterface(itf);
-  const p = new Pico(dev, itf, epIn, epOut);
-  try { await p.reset(); } catch (e) { await p.close(); throw e; }
+  if (itf === null) { try { await withTimeout(dev.close(), 2000, 'close'); } catch (e) { } throw new Error('no boot loader interface found on this device'); }
+  const p = new Pico(dev, itf, epIn, epOut, log);
+  try {
+    log('boot step: claim interface ' + itf);
+    await withTimeout(dev.claimInterface(itf), 4000, 'claim interface');
+    await p.reset();
+  } catch (e) { await p.close(); throw e; }
   return p;
 }
 
