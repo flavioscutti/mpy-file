@@ -1,17 +1,17 @@
-# Sensei File
+# mpy file
 
 [English](README.md) | **Italiano**
 
-Pagina web installabile su Android per gestire i file della scheda **Melopero Sensei** via cavo USB, senza computer.
+Pagina web installabile su Android per gestire i file di una scheda MicroPython via cavo USB, senza computer. Provata su **Melopero Sensei**.
 
-App: https://flavioscutti.github.io/sensei-file/sensei_file.html
+App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
 <!--
 IMMAGINE 1 (in cima, la piu importante): la schermata principale dell'app aperta sul telefono, collegata alla scheda,
 con la tab Immagini e l'anteprima di uno screenshot.
 Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto.
 
-![Sensei File](docs/anteprima.png)
+![mpy file](docs/anteprima.png)
 -->
 
 ## A cosa serve
@@ -45,13 +45,13 @@ Salvala come docs/pannello.png e togli i segni di commento dalla riga qui sotto.
 
 - Un telefono o tablet **Android con Chrome**. Il collegamento USB si fa con WebUSB, che c'e solo nei browser basati su Chrome: Firefox e Safari non lo hanno.
 - Un cavo USB che colleghi la scheda al telefono.
-- La scheda Sensei con il firmware MicroPython che ha la porta seriale USB (quello di Melopero o quello ricompilato). Gli screenshot con A+B e lo spazio per i file piu grande sono del firmware ricompilato.
+- Una scheda con il firmware MicroPython che ha la porta seriale USB. Sulla Melopero Sensei e quello di Melopero o quello ricompilato: gli screenshot con A+B e lo spazio per i file piu grande sono del firmware ricompilato.
 
 ## Come si installa
 
 1. Apri l'indirizzo dell'app in Chrome sul telefono.
 2. Menu di Chrome (i tre puntini), poi **Installa app** (o **Aggiungi a schermata Home**).
-3. L'icona Sensei File compare tra le app. Si apre a tutto schermo, senza barra del browser.
+3. L'icona mpy file compare tra le app. Si apre a tutto schermo, senza barra del browser.
 
 L'installazione funziona solo da un indirizzo `https`, come quello di GitHub Pages.
 
@@ -65,7 +65,7 @@ Salvala come docs/installa.png e togli i segni di commento dalla riga qui sotto.
 ## Come si usa
 
 1. Collega la scheda al telefono con il cavo.
-2. Premi **Connetti** e scegli la Sensei nell'elenco di Chrome.
+2. Premi **Connetti** e scegli la scheda nell'elenco di Chrome.
 3. Scegli la tab: **Immagini** o **File**.
 4. **Aggiorna** rilegge l'elenco dalla scheda. **Riavvia la scheda** la fa ripartire dal menu e scollega l'app (per riconnetterti premi di nuovo Connetti).
 
@@ -92,13 +92,13 @@ Se la provi su un'altra scheda, fammelo sapere e la aggiungo a quelle provate.
 - I nomi di file e cartelle possono avere solo lettere, cifre, spazio e i segni `. _ - /`. Nomi con altri caratteri vengono rifiutati.
 - Upload e download viaggiano a pezzi piccoli e verificano la dimensione alla fine: un file grande richiede un po' di tempo.
 - La tab Immagini guarda solo i `.bmp` nella cartella principale della scheda.
-- L'interfaccia dell'app e in italiano.
+- L'interfaccia e in italiano o in inglese: si sceglie con il tasto ingranaggio in alto a destra.
 
 ## File del repository
 
 | File | A cosa serve |
 |---|---|
-| `sensei_file.html` | l'app, tutta in un file |
+| `mpy-file.html` | l'app, tutta in un file |
 | `manifest.webmanifest` | nome, colori e icone per l'installazione |
 | `sw.js` | service worker: tiene una copia per aprire l'app anche senza rete (la rete ha sempre la precedenza, quindi gli aggiornamenti arrivano da soli) |
 | `icon-192.png`, `icon-512.png` | icone dell'app |

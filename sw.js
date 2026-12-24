@@ -1,7 +1,7 @@
 // sw.js - tiene in memoria la pagina e le icone, cosi l'app si apre anche senza internet.
 // Con la rete disponibile prende sempre la versione nuova; senza rete usa quella in memoria.
-var NOME = 'sensei-file-2';
-var FILES = ['sensei_file.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var NOME = 'mpy-file-1';
+var FILES = ['mpy-file.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(NOME).then(function (c) { return c.addAll(FILES); }));

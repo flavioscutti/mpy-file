@@ -1,17 +1,17 @@
-# Sensei File
+# mpy file
 
 **English** | [Italiano](LEGGIMI.md)
 
-Installable web app for Android to manage the files of the **Melopero Sensei** board over a USB cable, no computer needed.
+Installable web app for Android to manage the files of a MicroPython board over a USB cable, no computer needed. Tested on the **Melopero Sensei**.
 
-App: https://flavioscutti.github.io/sensei-file/sensei_file.html
+App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
 <!--
 IMAGE 1 (top image, the most important one): the app's main screen open on the phone, connected to the board,
 with the Images tab and the preview of a screenshot.
 Save it as docs/anteprima.png and remove the comment marks around the line below.
 
-![Sensei File](docs/anteprima.png)
+![mpy file](docs/anteprima.png)
 -->
 
 ## What it does
@@ -45,13 +45,13 @@ Save it as docs/pannello.png and remove the comment marks around the line below.
 
 - An **Android phone or tablet with Chrome**. The USB connection uses WebUSB, which exists only in Chrome-based browsers: Firefox and Safari do not have it.
 - A USB cable connecting the board to the phone.
-- A Sensei board running MicroPython firmware with the USB serial port (Melopero's or the recompiled one). Screenshots with A+B and the larger file area come with the recompiled firmware.
+- A board running MicroPython firmware with the USB serial port. On the Melopero Sensei this is Melopero's firmware or the recompiled one: screenshots with A+B and the larger file area come with the recompiled firmware.
 
 ## Installing
 
 1. Open the app address in Chrome on the phone.
 2. Chrome menu (three dots), then **Install app** (or **Add to Home screen**).
-3. The Sensei File icon appears among your apps. It opens full screen, without the browser bar.
+3. The mpy file icon appears among your apps. It opens full screen, without the browser bar.
 
 Installation only works from an `https` address, such as GitHub Pages.
 
@@ -65,7 +65,7 @@ Save it as docs/installa.png and remove the comment marks around the line below.
 ## Using it
 
 1. Connect the board to the phone with the cable.
-2. Press **Connetti** (Connect) and pick the Sensei in Chrome's list.
+2. Press **Connetti** (Connect) and pick the board in Chrome's list.
 3. Choose the tab: **Immagini** (Images) or **File** (Files).
 4. **Aggiorna** (Refresh) reloads the list from the board. **Riavvia la scheda** (Restart the board) restarts it to the menu and disconnects the app (press Connetti again to reconnect).
 
@@ -92,13 +92,13 @@ If you try it on another board, let me know and I will add it to the tested ones
 - File and folder names may only contain letters, digits, spaces and the characters `. _ - /`. Names with other characters are refused.
 - Uploads and downloads go in small chunks and check the size at the end: a large file takes a while.
 - The Images tab only looks at the `.bmp` files in the board's root folder.
-- The app interface is in Italian.
+- The interface is in English or Italian: choose with the gear button at the top right.
 
 ## Files in this repository
 
 | File | Purpose |
 |---|---|
-| `sensei_file.html` | the app, all in one file |
+| `mpy-file.html` | the app, all in one file |
 | `manifest.webmanifest` | name, colours and icons for installation |
 | `sw.js` | service worker: keeps a copy so the app opens without a network (the network always wins, so updates arrive on their own) |
 | `icon-192.png`, `icon-512.png` | app icons |
