@@ -1,3 +1,7 @@
+<p align="center">
+  <img width="128" height="128" alt="logo-05-02" src="https://github.com/user-attachments/assets/9338d7bd-d8ac-4424-9749-f466d2933dd2" />
+</p>
+
 # mpy file
 
 [English](README.md) | **Italiano**
@@ -7,8 +11,6 @@ Pagina web installabile per gestire i file di una scheda MicroPython via cavo US
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
 Sorgente: https://github.com/flavioscutti/mpy-file
-
-<img width="512" height="512" alt="logo-05-02" src="https://github.com/user-attachments/assets/9338d7bd-d8ac-4424-9749-f466d2933dd2" />
 
 <!--
 IMMAGINE 1 (in cima, la piu importante): la schermata principale dell'app aperta sul telefono, collegata alla scheda,

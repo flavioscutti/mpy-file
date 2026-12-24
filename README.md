@@ -1,3 +1,7 @@
+<p align="center">
+  <img width="128" height="128" alt="logo-05-02" src="https://github.com/user-attachments/assets/9338d7bd-d8ac-4424-9749-f466d2933dd2" />
+</p>
+
 # mpy file
 
 **English** | [Italiano](LEGGIMI.md)
@@ -7,8 +11,6 @@ Installable web app to manage the files of a MicroPython board over a USB cable,
 App: https://flavioscutti.github.io/mpy-file/mpy-file.html
 
 Source: https://github.com/flavioscutti/mpy-file
-
-<img width="512" height="512" alt="logo-05-02" src="https://github.com/user-attachments/assets/9338d7bd-d8ac-4424-9749-f466d2933dd2" />
 
 <!--
 IMAGE 1 (top image, the most important one): the app's main screen open on the phone, connected to the board,
