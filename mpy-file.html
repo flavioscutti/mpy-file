@@ -544,7 +544,7 @@ async function openBoard(dev, log) {
   // ---- language: English or Italian, chosen with the gear button; the choice is remembered on this phone
   const I = {
     en: {
-      sub: 'The files of the board, over USB.', connect: 'Connect', refresh: 'Refresh', restart: 'Restart the board',
+      sub: 'The files of the board, over USB.', connect: 'Connect', disconnect: 'Disconnect', closed: 'Disconnected.', refresh: 'Refresh', restart: 'Restart the board',
       tfile: 'Files', tfw: 'Firmware', upload: 'Upload', back: 'Back', close: 'Close',
       open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
       emptydir: 'Empty folder.', nofiles: 'No files on the board.',
@@ -568,7 +568,7 @@ async function openBoard(dev, log) {
       notbmp: 'not a BMP file', bmpfmt: 'BMP format not supported', bmpshort: 'incomplete BMP file'
     },
     it: {
-      sub: 'I file della scheda, via USB.', connect: 'Connetti', refresh: 'Aggiorna', restart: 'Riavvia la scheda',
+      sub: 'I file della scheda, via USB.', connect: 'Connetti', disconnect: 'Disconnetti', closed: 'Disconnesso.', refresh: 'Aggiorna', restart: 'Riavvia la scheda',
       tfile: 'File', tfw: 'Firmware', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
       open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
       emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
@@ -632,7 +632,10 @@ async function openBoard(dev, log) {
   }
 
   function setConnected(on) {
-    $('bConnect').disabled = on;
+    // while connected the same button closes the port
+    $('bConnect').disabled = false;
+    $('bConnect').setAttribute('data-t', on ? 'disconnect' : 'connect');
+    $('bConnect').textContent = tr(on ? 'disconnect' : 'connect');
     $('bRefresh').disabled = !on;
     $('bUp').disabled = !on;
     $('bBack').disabled = !on;
@@ -901,6 +904,13 @@ async function openBoard(dev, log) {
   };
 
   $('bConnect').onclick = async function () {
+    if (board) {
+      if (busy) { return; }
+      try { await board.dev.close(); } catch (e) { }
+      status(tr('closed'));
+      setConnected(false);
+      return;
+    }
     try {
       status(tr('pick'));
       if (useSerial) {
