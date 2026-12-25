@@ -4,8 +4,8 @@
   "start_url": "mpy-file.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#0d1116",
+  "theme_color": "#0d1116",
   "lang": "it",
   "icons": [
     {

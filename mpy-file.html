@@ -7,11 +7,11 @@
 <title>mpy file</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0d1116">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; background: #0d1117; color: #e6edf3;
+  body { margin: 0; padding: 16px; background: #0d1116; color: #e6edf3;
          font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   h1 { font-size: 20px; margin: 0 0 4px 0; }
   .sub { color: #8b949e; font-size: 14px; margin-bottom: 14px; }
@@ -19,7 +19,7 @@
   button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #30363d;
            background: #21262d; color: #e6edf3; font-size: 16px; }
   button.main { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-  #bConnect { background: #fff; border-color: #fff; color: #0d1117; font-weight: 600; }
+  #bConnect { background: #fff; border-color: #fff; color: #0d1116; font-weight: 600; }
   button:disabled { opacity: .4; }
   #status { margin-bottom: 12px; min-height: 22px; }
   .bar { height: 6px; background: #21262d; border-radius: 3px; margin-top: 8px; overflow: hidden; }
@@ -36,12 +36,12 @@
   .row.split { justify-content: space-between; }
   .cwdrow { padding: 10px 8px 6px 8px; border-top: 1px solid #21262d; min-height: 40px; }
   .cwdrow .sub { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
-  button.white { background: #fff; border-color: #fff; color: #0d1117; font-weight: 600; }
+  button.white { background: #fff; border-color: #fff; color: #0d1116; font-weight: 600; }
   button.del { border-color: #8e2b2b; }
   button.del.ask { background: #b62324; border-color: #b62324; color: #fff; }
   .file .name { font-family: ui-monospace, Menlo, Consolas, monospace; }
   .file .size { color: #8b949e; font-size: 14px; }
-  #preview { display: none; position: sticky; top: 0; z-index: 5; background: #0d1117; padding: 8px 0 10px 0; margin-bottom: 4px; border-bottom: 1px solid #30363d; }
+  #preview { display: none; position: sticky; top: 0; z-index: 5; background: #0d1116; padding: 8px 0 10px 0; margin-bottom: 4px; border-bottom: 1px solid #30363d; }
   #preview canvas { height: min(40vh, 340px); width: auto; aspect-ratio: 1 / 1; max-width: 100%; image-rendering: pixelated; border: 1px solid #30363d; display: block; }
   #preview .bar2 { margin-top: 6px; }
   #preview .cap { font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -50,12 +50,12 @@
   #cbar { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   #cbar button { min-height: 40px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
   #cbgo { display: contents; }
-  #cbline { width: 52px; min-width: 0; padding: 0 6px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 16px; }
+  #cbline { width: 52px; min-width: 0; padding: 0 6px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1116; color: #e6edf3; font-size: 16px; }
   #cbmsg { min-height: 22px; margin-bottom: 6px; font-size: 14px; color: #8b949e; }
   #cbmsg.ok { color: #3fb950; }
   #cbmsg.warn { color: #d29922; }
   #cbmsg.err { color: #f85149; }
-  #edwrap { display: flex; height: min(50vh, 420px); border: 1px solid #30363d; border-radius: 8px; background: #0d1117; overflow: hidden; }
+  #edwrap { display: flex; height: min(50vh, 420px); border: 1px solid #30363d; border-radius: 8px; background: #0d1116; overflow: hidden; }
   #edgut { flex: none; margin: 0; padding: 10px 8px 40px 8px; text-align: right; color: #6e7681; background: #161b22; overflow: hidden; user-select: none; -webkit-user-select: none; font: 13px/20px ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
   #edbox { flex: 1; min-width: 0; margin: 0; padding: 10px 10px 40px 10px; border: 0; outline: none; resize: none; background: transparent; color: #e6edf3; overflow: auto; white-space: pre; tab-size: 4; -moz-tab-size: 4; font: 13px/20px ui-monospace, Menlo, Consolas, monospace; }
   #log { margin-top: 16px; padding: 8px; background: #161b22; border-radius: 8px; color: #8b949e;
@@ -64,15 +64,15 @@
   .tab { flex: 1; }
   #edtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
   #edtabs .dtab { min-height: 36px; padding: 0 10px; font-size: 14px; }
-  #edtabs .dtab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
-  .tab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
+  #edtabs .dtab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1116; font-weight: 600; }
+  .tab.on { background: #e6edf3; border-color: #e6edf3; color: #0d1116; font-weight: 600; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #bLang { min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; }
   #langBox { display: none; margin: 8px 0 14px 0; }
   #langBox .about { flex-basis: 100%; color: #8b949e; font-size: 14px; line-height: 1.7; }
   #langBox .about a { color: #fff; }
   #fwInfo { margin-top: 8px; padding: 8px; background: #161b22; border-radius: 8px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40px; }
-  #langBox button.on { background: #e6edf3; border-color: #e6edf3; color: #0d1117; font-weight: 600; }
+  #langBox button.on { background: #e6edf3; border-color: #e6edf3; color: #0d1116; font-weight: 600; }
 </style>
 </head>
 <body>
