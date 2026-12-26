@@ -50,7 +50,12 @@
   #cbar { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   #cbar button { min-height: 40px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
   #cbgo { display: contents; }
-  #cbline { width: 52px; min-width: 0; padding: 0 6px; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1116; color: #e6edf3; font-size: 16px; }
+  #cbC, #cbU { padding: 0 6px; font-size: 13px; }
+  #cbline, #cbfind { min-width: 0; min-height: 40px; padding: 0 6px; border-radius: 8px; border: 1px solid #30363d; background: #0d1116; color: #e6edf3; font-size: 16px; }
+  #cbline { width: 44px; flex: 0 0 auto; }
+  #cbfind { flex: 1 1 60px; width: 60px; }
+  #cbar #cbG { flex: 0 0 auto; width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  #cbG svg { width: 22px; height: 22px; display: block; }
   #cbmsg { min-height: 22px; margin-bottom: 6px; font-size: 14px; color: #8b949e; }
   #cbmsg.ok { color: #3fb950; }
   #cbmsg.warn { color: #d29922; }
@@ -130,7 +135,7 @@
     <div id="cbar">
       <button id="cbC" data-t="cbc"></button>
       <button id="cbU" data-t="cbu"></button>
-      <span id="cbgo"><input type="text" id="cbline" inputmode="numeric" maxlength="9" data-p="cbrow"><button id="cbG" data-t="cbgo"></button></span>
+      <span id="cbgo"><input type="text" id="cbline" inputmode="numeric" maxlength="9" data-p="cbrow"><input type="text" id="cbfind" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-p="cbfind"><button id="cbG" data-title="cbgo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button></span>
     </div>
     <div id="cbmsg"></div>
     <div id="edwrap"><pre id="edgut"></pre><textarea id="edbox" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea></div>
@@ -604,7 +609,7 @@ async function openBoard(dev, log) {
       stopping: 'Stopping the program on the board...', gone: 'Board disconnected.',
       nousb: 'WebUSB is not available here. Open this page with Chrome on Android, not inside another app.',
       portbusy: 'The port cannot be opened. If another program uses it (Thonny, picocom), close it and try again.',
-      author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line', cbrow: 'line',
+      author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line / search', cbrow: 'line', cbfind: 'search', notfound: 'Not found', findask: 'Write the text to search',
       nottext: 'This file is not UTF-8 text.',
       nolines: 'No lines to comment out', commented1: 'Commented out 1 line', commentedn: 'Commented out {0} lines', uncomm1: 'Removed 1 comment', uncommn: 'Removed {0} comments',
       nouncl: 'No comment to remove in the chosen lines', lineask: 'Write the line number', lineof: 'Line {0} of {1}', linesn: 'The file has {0} lines',
@@ -633,7 +638,7 @@ async function openBoard(dev, log) {
       stopping: 'Fermo il programma sulla scheda...', gone: 'Scheda scollegata.',
       nousb: 'WebUSB non e disponibile qui. Apri questa pagina con Chrome su Android, non dentro un\'altra app.',
       portbusy: 'La porta non si apre. Se la usa un altro programma (Thonny, picocom) chiudilo e riprova.',
-      author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga', cbrow: 'riga',
+      author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga / cerca', cbrow: 'riga', cbfind: 'cerca', notfound: 'Non trovato', findask: 'Scrivi il testo da cercare',
       nottext: 'Il file non e un testo UTF-8.',
       nolines: 'Nessuna riga da mettere in commento', commented1: 'Messa in commento 1 riga', commentedn: 'Messe in commento {0} righe', uncomm1: 'Tolto 1 commento', uncommn: 'Tolti {0} commenti',
       nouncl: 'Nelle righe scelte non c\'e nessun commento da togliere', lineask: 'Scrivi il numero della riga', lineof: 'Riga {0} di {1}', linesn: 'Il file ha {0} righe',
@@ -657,6 +662,7 @@ async function openBoard(dev, log) {
     document.documentElement.lang = lang;
     Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = tr(el.getAttribute('data-t')); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-p]'), function (el) { el.placeholder = tr(el.getAttribute('data-p')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-title]'), function (el) { el.title = tr(el.getAttribute('data-title')); el.setAttribute('aria-label', el.title); });
     Array.prototype.forEach.call(document.querySelectorAll('#langBox button'), function (b) { b.className = b.getAttribute('data-l') === lang ? 'on' : ''; });
   }
 
@@ -1233,6 +1239,27 @@ async function openBoard(dev, log) {
     cbMsg(tr('lineof', n, shown), 'ok');
   }
 
+  // Cerca: the next place after the selection where the text is (capitals do not count), and from the start when there are no more
+  function cbFind() {
+    const box = $('edbox'), inp = $('cbfind'), q = inp.value;
+    if (q === '') { cbMsg(tr('findask'), 'warn'); try { inp.focus(); } catch (x) { } return; }
+    const s = box.value, low = s.toLowerCase(), key = q.toLowerCase();
+    let i = low.indexOf(key, box.selectionEnd);
+    if (i < 0) { i = low.indexOf(key, 0); }
+    if (i < 0) { cbMsg(tr('notfound'), 'warn'); return; }
+    cbSetSel(i, i + q.length);
+    const total = s.split('\n').length, shown = (total > 1 && s.charAt(s.length - 1) === '\n') ? total - 1 : total;
+    cbMsg(tr('lineof', s.slice(0, i).split('\n').length, shown), 'ok');
+  }
+  // the arrow works for both: on the box that was used last, or on the other if that one is empty
+  let cbLast = 'line';
+  function cbGo() {
+    const l = $('cbline').value !== '', f = $('cbfind').value !== '';
+    if (l && f) { if (cbLast === 'find') { cbFind(); } else { cbLine(); } return; }
+    if (f) { cbFind(); return; }
+    cbLine();
+  }
+
   // Tab and Shift+Tab indent (one line, or all the lines of the selection)
   function cbTab(ev) {
     const box = $('edbox'), s = box.value, a = box.selectionStart, b = box.selectionEnd;
@@ -1276,8 +1303,11 @@ async function openBoard(dev, log) {
   });
   $('cbC').onclick = cbComment;
   $('cbU').onclick = cbUncomment;
-  $('cbG').onclick = cbLine;
+  $('cbG').onclick = cbGo;
   $('cbline').onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); cbLine(); } };
+  $('cbfind').onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); cbFind(); } };
+  $('cbline').onfocus = function () { cbLast = 'line'; };
+  $('cbfind').onfocus = function () { cbLast = 'find'; };
 
   // line numbers on the left, and the state of the Salva button
   function edUi() {
@@ -1458,8 +1488,8 @@ async function openBoard(dev, log) {
         await refresh();
         busy = true;
         d.orig = saved; d.text = saved;
-        tab('file');
         pan(tr('preplaced', d.name), 1);
+        cbMsg(tr('preplaced', d.name), 'ok');
       }
     } catch (e) {
       pan(tr('err') + e.message);
