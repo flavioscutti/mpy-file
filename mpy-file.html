@@ -39,6 +39,8 @@
   button.white { background: #fff; border-color: #fff; color: #0d1116; font-weight: 600; }
   button.del { border-color: #8e2b2b; }
   button.del.ask { background: #b62324; border-color: #b62324; color: #fff; }
+  #edsalva { display: flex; gap: 8px; }
+  #edMpy.on { background: #e6edf3; border-color: #e6edf3; color: #0d1116; font-weight: 600; }
   .file .name { font-family: ui-monospace, Menlo, Consolas, monospace; }
   .file .size { color: #8b949e; font-size: 14px; }
   #preview { display: none; position: sticky; top: 0; z-index: 5; background: #0d1116; padding: 8px 0 10px 0; margin-bottom: 4px; border-bottom: 1px solid #30363d; }
@@ -141,7 +143,7 @@
     <div id="edwrap"><pre id="edgut"></pre><textarea id="edbox" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea></div>
     <div class="row split" style="margin: 10px 0 0 0">
       <button id="edClose" class="white" data-t="close"></button>
-      <button id="edSave" data-t="save" disabled></button>
+      <span id="edsalva"><button id="edMpy" disabled>mpy</button><button id="edSave" data-t="save" disabled></button></span>
     </div>
   </div>
 </div>
@@ -611,6 +613,8 @@ async function openBoard(dev, log) {
       portbusy: 'The port cannot be opened. If another program uses it (Thonny, picocom), close it and try again.',
       author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line / search', cbrow: 'line', cbfind: 'search', notfound: 'Not found', findask: 'Write the text to search',
       nottext: 'This file is not UTF-8 text.',
+      mpybuild: 'Compiling {0}...', mpyok: '{0} saved', mpydl: '{0} downloaded', mpydel: '{0} deleted', mpyerr: 'Not compiled. Line {0}: {1}',
+      nodir: '{0} is not in the chosen folder', retap: 'Tap Open again',
       nolines: 'No lines to comment out', commented1: 'Commented out 1 line', commentedn: 'Commented out {0} lines', uncomm1: 'Removed 1 comment', uncommn: 'Removed {0} comments',
       nouncl: 'No comment to remove in the chosen lines', lineask: 'Write the line number', lineof: 'Line {0} of {1}', linesn: 'The file has {0} lines',
       bootout: 'Disconnect', bootleft: 'The board restarts in normal mode. Press Connect to go back to the files.',
@@ -640,6 +644,8 @@ async function openBoard(dev, log) {
       portbusy: 'La porta non si apre. Se la usa un altro programma (Thonny, picocom) chiudilo e riprova.',
       author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga / cerca', cbrow: 'riga', cbfind: 'cerca', notfound: 'Non trovato', findask: 'Scrivi il testo da cercare',
       nottext: 'Il file non e un testo UTF-8.',
+      mpybuild: 'Compilo {0}...', mpyok: '{0} salvato', mpydl: '{0} scaricato', mpydel: '{0} cancellato', mpyerr: 'Non compilato. Riga {0}: {1}',
+      nodir: '{0} non e nella cartella scelta', retap: 'Tocca di nuovo Apri',
       nolines: 'Nessuna riga da mettere in commento', commented1: 'Messa in commento 1 riga', commentedn: 'Messe in commento {0} righe', uncomm1: 'Tolto 1 commento', uncommn: 'Tolti {0} commenti',
       nouncl: 'Nelle righe scelte non c\'e nessun commento da togliere', lineask: 'Scrivi il numero della riga', lineof: 'Riga {0} di {1}', linesn: 'Il file ha {0} righe',
       bootout: 'Disconnetti', bootleft: 'La scheda riparte in modo normale. Premi Connetti per tornare ai file.',
@@ -1319,7 +1325,170 @@ async function openBoard(dev, log) {
       $('edgut').textContent = t;
       gutN = n;
     }
-    $('edSave').disabled = busy || box.value === edit.orig;
+    const dat = isDat(edit);
+    $('edMpy').disabled = busy || !dat;
+    $('edMpy').className = dat && edit.mpy ? 'on' : '';
+    $('edSave').disabled = busy || !daSalvare(edit, box.value);
+  }
+
+  // ---- tasto mpy: accanto a un file .dat c'e il suo .mpy compilato ----
+  // Acceso: Salva scrive il .dat e anche il .mpy. Spento: Salva scrive il .dat e cancella il .mpy, se c'e.
+  // Si accende da solo quando il .mpy c'e gia (sulla scheda, o nella cartella scelta sul dispositivo).
+  function isDat(d) { return /\.dat$/i.test(d.name); }
+  function mpyName(d) { return d.name.replace(/\.dat$/i, '.mpy'); }
+  function daSalvare(d, text) { return text !== d.orig || (isDat(d) && !!d.mpy !== !!d.mpyHave); }
+
+  // la cartella del dispositivo scelta la prima volta: resta ricordata anche dopo la chiusura
+  let devDir = null;
+  function dirStore(mode, fn) {
+    return new Promise(function (ok, ko) {
+      const q = indexedDB.open('mpyFile', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('k'); };
+      q.onerror = function () { ko(q.error); };
+      q.onsuccess = function () {
+        const t = q.result.transaction('k', mode), r = fn(t.objectStore('k'));
+        t.oncomplete = function () { q.result.close(); ok(r.result); };
+        t.onerror = function () { q.result.close(); ko(t.error); };
+      };
+    });
+  }
+  dirStore('readonly', function (o) { return o.get('dir'); }).then(function (h) { if (h && !devDir) { devDir = h; } }).catch(function () { });
+  async function dirAllowed(ask) {
+    if (!devDir) { return false; }
+    const m = { mode: 'readwrite' };
+    if (!devDir.queryPermission || await devDir.queryPermission(m) === 'granted') { return true; }
+    return !!ask && await devDir.requestPermission(m) === 'granted';
+  }
+  // la cartella (quella scelta o una sua sottocartella) che contiene il file aperto; null se non c'e
+  async function folderOf(d, ask) {
+    try {
+      if (!await dirAllowed(ask)) { return null; }
+      if (d.handle && devDir.resolve) {
+        const p = await devDir.resolve(d.handle);
+        if (p) {
+          let h = devDir;
+          for (let i = 0; i < p.length - 1; i++) { h = await h.getDirectoryHandle(p[i]); }
+          return h;
+        }
+      }
+      // il browser non riconosce il file: stesso nome e stesso contenuto
+      const f = await (await devDir.getFileHandle(d.name)).getFile();
+      return readText(new Uint8Array(await f.arrayBuffer())).text === d.orig ? devDir : null;
+    } catch (e) { log('folder: ' + e.name + ': ' + e.message); return null; }
+  }
+  async function inFolder(h, name) {
+    try { await h.getFileHandle(name); return true; } catch (e) { return false; }
+  }
+  function boardDir(path) { const k = path.lastIndexOf('/'); return k < 0 ? '' : path.substring(0, k); }
+  function boardMpy(d) { return d.path.replace(/\.dat$/i, '.mpy'); }
+  async function onBoard(path) {
+    return (await board.list(boardDir(path))).filter(function (x) { return x.path === path; })[0];
+  }
+  async function mpyDetect(d) {
+    if (!isDat(d)) { return; }
+    let have = false;
+    try {
+      if (d.origin === 'board') { have = !!(board && await onBoard(boardMpy(d))); }
+      else {
+        const h = await folderOf(d, false);
+        have = !!(h && await inFolder(h, mpyName(d)));
+      }
+    } catch (e) { log('mpy: ' + e.message); }
+    d.mpyHave = have; d.mpy = have;
+  }
+  $('edMpy').onclick = async function () {
+    if (!edit || busy || !isDat(edit)) { return; }
+    const d = edit;
+    if (d.origin === 'dev' && window.showDirectoryPicker && !await folderOf(d, true)) {
+      // prima volta (o file di un'altra cartella): si sceglie la cartella
+      try {
+        devDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+      } catch (e) {
+        if (e && e.name !== 'AbortError') { cbMsg(tr('err') + e.name + ': ' + e.message, 'warn'); log('picker: ' + e.message); }
+        return;
+      }
+      dirStore('readwrite', function (o) { return o.put(devDir, 'dir'); }).catch(function (e) { log('folder: ' + e.message); });
+      const h = await folderOf(d, true);
+      if (!h) { cbMsg(tr('nodir', d.name), 'warn'); return; }
+      d.mpyHave = await inFolder(h, mpyName(d));
+      d.mpy = true;
+    } else {
+      d.mpy = !d.mpy;
+    }
+    edAskReset(); edUi();
+  };
+
+  // il compilatore (mpy-cross.js) si carica la prima volta che serve
+  let mpyLib = null;
+  async function compileMpy(data, name) {
+    if (!mpyLib) {
+      mpyLib = new Promise(function (ok, ko) {
+        const c = document.createElement('script');
+        c.src = 'mpy-cross.js';
+        c.onload = ok;
+        c.onerror = function () { mpyLib = null; c.remove(); ko(new Error('mpy-cross.js')); };
+        document.head.appendChild(c);
+      });
+    }
+    await mpyLib;
+    let out = '';
+    const add = function (t) { out += t + '\n'; };
+    const m = await window.createMpyCross({ print: add, printErr: add });
+    m.FS.writeFile('/in.py', data);
+    let rc = 1;
+    try { rc = m.ccall('compila', 'number', ['string'], [name]); } catch (e) { out += e.message || e; }
+    if (rc !== 0) {
+      const n = /line (\d+)/.exec(out), last = out.trim().split('\n').pop();
+      const err = new Error(tr('mpyerr', n ? n[1] : '?', last));
+      err.compile = true;
+      throw err;
+    }
+    return m.FS.readFile('/out.mpy');
+  }
+
+  // dopo il salvataggio del .dat: scrive o cancella il .mpy. Restituisce il messaggio da mostrare ('' = niente da fare)
+  async function mpySave(d, data) {
+    if (!isDat(d)) { return ''; }
+    const name = mpyName(d);
+    const h = d.origin === 'dev' ? await folderOf(d, true) : null;
+    const remove = async function () {
+      if (d.origin === 'board') {
+        if (!await onBoard(boardMpy(d))) { return false; }
+        await board.remove(boardMpy(d));
+      } else {
+        if (!h || !await inFolder(h, name)) { return false; }
+        await h.removeEntry(name);
+      }
+      return true;
+    };
+    if (!d.mpy) {
+      const tolto = await remove();
+      d.mpyHave = false;
+      return tolto ? tr('mpydel', name) : '';
+    }
+    cbMsg(tr('mpybuild', name), '');
+    let bin;
+    try { bin = await compileMpy(data, d.name.replace(/\.dat$/i, '.py')); }
+    catch (e) {
+      // il .mpy vecchio non deve restare: partirebbe al posto del .dat nuovo
+      if (e.compile) { await remove(); d.mpyHave = false; }
+      throw e;
+    }
+    if (d.origin === 'board') {
+      await board.put(boardMpy(d), bin, pbar);
+      const g = await onBoard(boardMpy(d));
+      if (!g || g.size !== bin.length) { throw new Error(tr('sizebad', name)); }
+    } else if (h) {
+      const w = await (await h.getFileHandle(name, { create: true })).createWritable();
+      await w.write(bin);
+      await w.close();
+    } else {
+      save(name, bin);
+      d.mpyHave = true;
+      return tr('mpydl', name);
+    }
+    d.mpyHave = true;
+    return tr('mpyok', name);
   }
   function edAskReset() {
     clearTimeout(edAsk); edAsk = null; clearTimeout(edClAsk); edClAsk = null;
@@ -1398,7 +1567,9 @@ async function openBoard(dev, log) {
       pbar(1);
       const r = readText(data);
       pHide();
-      addDoc({ origin: 'board', name: f.name, path: f.path, orig: r.text, text: r.text, crlf: r.crlf });
+      const d = { origin: 'board', name: f.name, path: f.path, orig: r.text, text: r.text, crlf: r.crlf };
+      await mpyDetect(d);
+      addDoc(d);
       tab('ed');
       status(tr('opened', f.name));
     } catch (e) {
@@ -1416,7 +1587,9 @@ async function openBoard(dev, log) {
       const ex = docs.filter(function (d) { return d.origin === 'dev' && d.name === fl.name; })[0];
       if (ex) { showDoc(ex); } else {
         const r = readText(new Uint8Array(await fl.arrayBuffer()));
-        addDoc({ origin: 'dev', name: fl.name, path: '', orig: r.text, text: r.text, crlf: r.crlf, handle: handle || null });
+        const d = { origin: 'dev', name: fl.name, path: '', orig: r.text, text: r.text, crlf: r.crlf, handle: handle || null };
+        await mpyDetect(d);
+        addDoc(d);
         status(tr('opened', fl.name));
       }
     } catch (e) {
@@ -1430,11 +1603,13 @@ async function openBoard(dev, log) {
     if (window.showOpenFilePicker) {
       try {
         // no type filter: on Android the .py and .cfg files have no known type and would be greyed out in the picker
+        // permesso sulla cartella dei .mpy, se il browser lo chiede di nuovo
+        if (devDir) { try { await dirAllowed(true); } catch (e) { log('folder: ' + e.message); } }
         const hs = await window.showOpenFilePicker({ multiple: false });
         await openDevFile(await hs[0].getFile(), hs[0]);
       } catch (e) {
         if (e && e.name === 'AbortError') { return; }
-        status(tr('err') + e.name + ': ' + e.message);
+        status(e.name === 'SecurityError' ? tr('retap') : tr('err') + e.name + ': ' + e.message);
         log('picker: ' + e.name + ': ' + e.message);
       }
       return;
@@ -1449,7 +1624,7 @@ async function openBoard(dev, log) {
 
   // Salva: first tap asks, the second one on the same button writes the file: on the board, or downloaded on the device
   $('edSave').onclick = async function () {
-    if (!edit || busy || $('edbox').value === edit.orig) { return; }
+    if (!edit || busy || !daSalvare(edit, $('edbox').value)) { return; }
     const b = $('edSave');
     if (!edAsk) {
       b.className = 'del ask'; b.textContent = tr('confirm');
@@ -1473,9 +1648,11 @@ async function openBoard(dev, log) {
           } catch (e) { log('write: ' + e.name + ': ' + e.message); }
         }
         if (!done) { save(d.name, data, 'text/plain'); }
-        d.orig = saved; d.text = saved;
-        status(tr(done ? 'devsaved' : 'downloaded', d.name));
-        cbMsg(tr(done ? 'devsaved' : 'downloaded', d.name), 'ok');
+        const msg = tr(done ? 'devsaved' : 'downloaded', d.name);
+        d.orig = saved; d.text = saved;       // il .dat e scritto, anche se poi la compilazione fallisce
+        const m = await mpySave(d, data);
+        status(msg + (m ? ' ' + m : ''));
+        cbMsg(msg + (m ? ' ' + m : ''), 'ok');
       } else {
         if (!board) { throw new Error(tr('nobd')); }
         pan(tr('pup', d.name), 0);
@@ -1484,17 +1661,20 @@ async function openBoard(dev, log) {
         const k = d.path.lastIndexOf('/');
         const g = (await board.list(k < 0 ? '' : d.path.substring(0, k))).filter(function (x) { return x.path === d.path; })[0];
         if (!g || g.size !== data.length) { throw new Error(tr('sizebad', d.name)); }
+        d.orig = saved; d.text = saved;
+        const m = await mpySave(d, data);
         busy = false;
         await refresh();
         busy = true;
-        d.orig = saved; d.text = saved;
-        pan(tr('preplaced', d.name), 1);
-        cbMsg(tr('preplaced', d.name), 'ok');
+        pan(tr('preplaced', d.name) + (m ? ' ' + m : ''), 1);
+        cbMsg(tr('preplaced', d.name) + (m ? ' ' + m : ''), 'ok');
       }
     } catch (e) {
-      pan(tr('err') + e.message);
-      cbMsg(tr('err') + e.message, 'warn');
+      const t = e.compile ? e.message : tr('err') + e.message;
+      pan(t);
+      cbMsg(t, e.compile ? 'err' : 'warn');
       log('error: ' + e.message);
+      if (e.compile && d.origin === 'board') { busy = false; try { await refresh(); } catch (x) { log(x.message); } }
     }
     busy = false;
     edUi();
