@@ -43,6 +43,8 @@
   #edMpy.on { background: #e6edf3; border-color: #e6edf3; color: #0d1116; font-weight: 600; }
   .file .name { font-family: ui-monospace, Menlo, Consolas, monospace; }
   .file .size { color: #8b949e; font-size: 14px; }
+  .file span.name.ren { cursor: pointer; overflow-wrap: anywhere; }
+  .file input.rin { width: 100%; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1116; color: #e6edf3; font-size: 16px; font-family: ui-monospace, Menlo, Consolas, monospace; }
   #preview { display: none; position: sticky; top: 0; z-index: 5; background: #0d1116; padding: 8px 0 10px 0; margin-bottom: 4px; border-bottom: 1px solid #30363d; }
   #preview canvas { height: min(40vh, 340px); width: auto; aspect-ratio: 1 / 1; max-width: 100%; image-rendering: pixelated; border: 1px solid #30363d; display: block; }
   #preview .bar2 { margin-top: 6px; }
@@ -324,6 +326,12 @@ Board.prototype.put = async function (path, data, onFrac) {
 Board.prototype.remove = async function (path) {
   if (!pathOk(path)) { throw new Error('invalid name'); }
   const r = await this.exec("import os\ndef r(p):\n if os.stat(p)[0]&0x4000:\n  for x in os.listdir(p):r(p+'/'+x)\n  os.rmdir(p)\n else:os.remove(p)\nr('" + path + "')\n");
+  if (r.err) { throw new Error(r.err); }
+};
+// rinomina un file che resta nella stessa cartella
+Board.prototype.rename = async function (path, to) {
+  if (!pathOk(path) || !pathOk(to)) { throw new Error('invalid name'); }
+  const r = await this.exec("import os\nos.rename('" + path + "','" + to + "')\n");
   if (r.err) { throw new Error(r.err); }
 };
 // leave the raw REPL and restart the board: main.py runs again and shows the menu
@@ -614,6 +622,7 @@ async function openBoard(dev, log) {
       author: 'Author', license: 'License', save: 'Save', cbc: 'Comment', cbu: 'Uncomment', cbgo: 'Go to line / search', cbrow: 'line', cbfind: 'search', notfound: 'Not found', findask: 'Write the text to search',
       nottext: 'This file is not UTF-8 text.',
       mpybuild: 'Compiling {0}...', mpyok: '{0} saved', mpydl: '{0} downloaded', mpydel: '{0} deleted', mpyerr: 'Not compiled. Line {0}: {1}',
+      ren: 'Renaming {0}', renamed: '{0} renamed', badname: 'Name not allowed: use letters, numbers, space . _ -', exists: '{0} already exists',
       nodir: '{0} is not in the chosen folder', retap: 'Tap Open again',
       nolines: 'No lines to comment out', commented1: 'Commented out 1 line', commentedn: 'Commented out {0} lines', uncomm1: 'Removed 1 comment', uncommn: 'Removed {0} comments',
       nouncl: 'No comment to remove in the chosen lines', lineask: 'Write the line number', lineof: 'Line {0} of {1}', linesn: 'The file has {0} lines',
@@ -645,6 +654,7 @@ async function openBoard(dev, log) {
       author: 'Autore', license: 'Licenza', save: 'Salva', cbc: 'Commenta', cbu: 'Decommenta', cbgo: 'Vai alla riga / cerca', cbrow: 'riga', cbfind: 'cerca', notfound: 'Non trovato', findask: 'Scrivi il testo da cercare',
       nottext: 'Il file non e un testo UTF-8.',
       mpybuild: 'Compilo {0}...', mpyok: '{0} salvato', mpydl: '{0} scaricato', mpydel: '{0} cancellato', mpyerr: 'Non compilato. Riga {0}: {1}',
+      ren: 'Rinomino {0}', renamed: '{0} rinominato', badname: 'Nome non valido: solo lettere, numeri, spazio . _ -', exists: '{0} esiste gia',
       nodir: '{0} non e nella cartella scelta', retap: 'Tocca di nuovo Apri',
       nolines: 'Nessuna riga da mettere in commento', commented1: 'Messa in commento 1 riga', commentedn: 'Messe in commento {0} righe', uncomm1: 'Tolto 1 commento', uncommn: 'Tolti {0} commenti',
       nouncl: 'Nelle righe scelte non c\'e nessun commento da togliere', lineask: 'Scrivi il numero della riga', lineof: 'Riga {0} di {1}', linesn: 'Il file ha {0} righe',
@@ -795,7 +805,63 @@ async function openBoard(dev, log) {
     info.appendChild(nm); info.appendChild(sz);
     buttons.forEach(function (b) { btns.appendChild(b); });
     row.appendChild(info); row.appendChild(btns);
+    if (!f.dir) { nm.className = 'name ren'; nm.onclick = function () { renameStart(f, info, btns); }; }
     return row;
+  }
+
+  // ---- rinomina: un clic sul nome del file mette al suo posto una casella con Chiudi e Salva ----
+  let renStop = null;          // chiude la casella aperta, una alla volta
+  function renameStart(f, info, btns) {
+    if (busy) { return; }
+    if (renStop) { renStop(); }
+    const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'rin'; inp.value = f.name;
+    inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off');
+    const box = document.createElement('div'); box.className = 'btns';
+    const end = function () { renStop = null; inp.replaceWith(info); box.replaceWith(btns); };
+    const ok = btn(tr('save'), function () { rename(f, inp.value); });
+    box.appendChild(btn(tr('close'), end)); box.appendChild(ok);
+    const check = function () { ok.disabled = !inp.value || inp.value === f.name; };
+    inp.oninput = check;
+    inp.onkeydown = function (e) {
+      if (e.key === 'Enter' && !ok.disabled) { rename(f, inp.value); }
+      if (e.key === 'Escape') { end(); }
+    };
+    info.replaceWith(inp); btns.replaceWith(box); check();
+    renStop = end;
+    // gia selezionato il nome senza estensione
+    inp.focus();
+    const k = f.name.lastIndexOf('.');
+    inp.setSelectionRange(0, k > 0 ? k : f.name.length);
+  }
+
+  async function rename(f, name) {
+    if (busy) { return; }
+    if (!NAME_OK.test(name) || name === '.' || name === '..') { pan(tr('badname')); return; }
+    if (entries.some(function (x) { return x.name === name; })) { pan(tr('exists', name)); return; }
+    const to = f.path.slice(0, f.path.length - f.name.length) + name;
+    busy = true;
+    try {
+      pan(tr('ren', f.name), 0);
+      await board.rename(f.path, to);
+      if (current && current.path === f.path) { hidePreview(); }
+      // il file aperto nell'Editor segue il nome nuovo, cosi Salva scrive li
+      const aperti = docs.filter(function (d) { return d.origin === 'board' && d.path === f.path; });
+      for (let i = 0; i < aperti.length; i++) {
+        const d = aperti[i];
+        d.path = to; d.name = name; d.mpy = d.mpyHave = false;
+        await mpyDetect(d);
+        if (d === edit) { $('edtitle').textContent = origLabel(d) + ' /' + d.path; }
+      }
+      drawTabs();
+      busy = false;
+      await refresh();
+      pan(tr('renamed', name), 1);
+    } catch (e) {
+      pan(tr('err') + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+    edUi();
   }
 
   function btn(text, fn) {

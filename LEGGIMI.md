@@ -23,6 +23,7 @@ Salvala come docs/anteprima.png e togli i segni di commento dalla riga qui sotto
 ## A cosa serve
 
 - **Tab File**: tutti i file e le cartelle della scheda. Si entra in una cartella con Apri e si torna indietro con Indietro. I file si scaricano (Scarica), file e cartelle si eliminano (Elimina: con la cartella va via anche il contenuto). Upload carica un file dal telefono nella cartella aperta, e sostituisce un file con lo stesso nome.
+- **Rinomina**: tocca il nome di un file. Si apre una casella con il nome e sotto i tasti Chiudi e Salva; Salva e attivo solo se il nome e cambiato, e un nome gia usato nella cartella viene rifiutato. Il file resta nella stessa cartella; le cartelle non si rinominano. Un file aperto nell'editor segue il nome nuovo. Rinominando un `.dat` il suo `.mpy` non viene rinominato: va rinominato anche quello.
 - **Immagini**: gli screenshot (`.bmp`, 24 bit) che la scheda salva con A+B stanno nell'elenco come tutti gli altri file. Apri mostra l'anteprima in alto nella pagina e il tasto diventa bianco e si chiama Chiudi: premilo per chiudere l'anteprima. Scarica scarica l'immagine senza aprirla.
 - **Tab Editor**: apre i file di testo, della scheda o del telefono o computer, in un semplice editor, per cambiare il codice. Vedi "Tab Editor" qui sotto.
 - **Pannello in basso**: mostra il nome dell'ultimo file scaricato, caricato o eliminato, con la barra di avanzamento. Resta fino a quando lo chiudi o fai un'altra operazione.
@@ -107,11 +108,25 @@ La tab **Editor** e un semplice editor di testo per i file della scheda e per i 
 - Si possono tenere aperti piu file insieme, uno per ogni tab. La tab dice dove sta il file: **Scheda** per la scheda, oppure **Android**, **Linux**, **Windows**, **macOS** o **iOS** per il dispositivo. Il testo resta in memoria finche l'app e aperta: cambiando tab non si perde nulla, e un file gia aperto non viene riletto.
 - **Commenta** mette un `#` all'inizio delle righe selezionate (o della riga dove sta il cursore). **Decommenta** lo toglie.
 - **Tab** fa il rientro e **Maiusc+Tab** lo toglie, per una riga o per tutte le righe selezionate. **Invio** va a capo con lo stesso rientro. Il rientro usato e quello che il file ha gia.
-- La casella del numero e **Vai alla riga** portano a una riga e la selezionano.
+- Nella barra ci sono la casella del numero di riga e la casella del testo da cercare; il tasto con la freccia vale per entrambe (per l'ultima usata), come pure Invio. Il numero seleziona la riga. La ricerca trova il punto successivo in cui c'e il testo, senza distinguere le maiuscole, e quando non ce ne sono altri riparte dall'inizio.
+- **mpy** compila i file `.dat`: vedi "Compilare in .mpy" qui sotto.
 - **Salva** e attivo solo se il file e cambiato. Premilo e poi di nuovo lo stesso tasto quando diventa **Confermi?**. Un file della scheda viene scritto sulla scheda, se ne controlla la dimensione e l'app torna alla tab File. Un file del dispositivo viene scritto sopra il file originale dove il browser lo permette (Chrome su un computer, Chrome 132 o successivo su Android); altrimenti si scarica una copia, con un numero nel nome se il file esiste gia. L'esito e scritto sopra il testo: "salvato" o "scaricato". Dopo il salvataggio il file resta aperto nella tab Editor, cosi se il codice non funziona non devi riaprirlo.
 - **Chiudi** chiude la tab del file. Se ci sono modifiche non salvate chiede prima **Confermi?**, e le modifiche vanno perse. Un file della scheda torna alla tab File.
 
-Se scolleghi la scheda i file aperti restano aperti, ma per salvare un file della scheda serve la scheda collegata. Eliminando un file dalla scheda se ne chiude la tab. L'editor non ha ricerca, colori o altre opzioni, di proposito: serve per piccole modifiche al codice.
+Se scolleghi la scheda i file aperti restano aperti, ma per salvare un file della scheda serve la scheda collegata. Eliminando un file dalla scheda se ne chiude la tab. L'editor non ha colori o altre opzioni, di proposito: serve per piccole modifiche al codice.
+
+### Compilare in .mpy
+
+Un `.mpy` e un programma MicroPython gia compilato: la scheda lo carica molto piu in fretta del sorgente. L'app lo compila da sola, con il compilatore di MicroPython (mpy-cross 1.29.0) che gira nel browser, senza computer e, per un file del dispositivo, senza scheda.
+
+Vale per i file `.dat`, che qui sono sorgente Python caricato da un programma `.py` con lo stesso nome (per esempio `midi.py`, `midi.dat`, `midi.mpy`). Il programma `.py` deve cercare prima il `.mpy` e usare il `.dat` solo se il `.mpy` non c'e: questo non lo aggiunge l'app.
+
+- Il tasto **mpy** accanto a **Salva** e attivo solo per i file `.dat`. Si accende da solo se il `.mpy` c'e gia.
+- **Acceso**: **Salva** scrive il `.dat` e poi il `.mpy`, sopra quello vecchio.
+- **Spento**: **Salva** scrive il `.dat` e cancella il `.mpy`, se c'e.
+- Basta accendere o spegnere il tasto per attivare **Salva**, anche senza modifiche al testo.
+- Se il codice ha un errore compaiono il numero della riga e il messaggio, e il `.mpy` vecchio viene cancellato, per non farlo partire al posto del `.dat` nuovo.
+- Per un file del dispositivo la prima volta l'app chiede la cartella che lo contiene, e la ricorda. Dove il browser non permette di aprire una cartella, il `.mpy` viene scaricato.
 
 ## Scrivere un firmware
 
@@ -174,7 +189,8 @@ Se la provi su un'altra scheda, fammelo sapere e la aggiungo a quelle provate.
 
 | File | A cosa serve |
 |---|---|
-| `mpy-file.html` | l'app, tutta in un file |
+| `mpy-file.html` | l'app |
+| `mpy-cross.js` | il compilatore di MicroPython 1.29.0 per il browser (licenza MIT, Damien P. George e altri), caricato la prima volta che serve |
 | `manifest.webmanifest` | nome, colori e icone per l'installazione |
 | `sw.js` | service worker: tiene una copia per aprire l'app anche senza rete (la rete ha sempre la precedenza, quindi gli aggiornamenti arrivano da soli) |
 | `icon-192.png`, `icon-512.png` | icone dell'app |

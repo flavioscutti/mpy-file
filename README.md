@@ -23,6 +23,7 @@ Save it as docs/anteprima.png and remove the comment marks around the line below
 ## What it does
 
 - **Files tab** ("File"): all the files and folders on the board. Enter a folder with "Apri" and go back with "Indietro". Files are downloaded with "Scarica"; files and folders are deleted with "Elimina" (deleting a folder also deletes its contents). "Upload" sends a file from the phone into the open folder and replaces a file with the same name.
+- **Renaming**: tap the name of a file. A box opens with the name, with "Chiudi" (Close) and "Salva" (Save) under it; "Salva" is active only if the name has changed, and a name already used in the folder is refused. The file stays in the same folder; folders cannot be renamed. A file open in the editor follows the new name. Renaming a `.dat` does not rename its `.mpy`: rename it too.
 - **Images**: the screenshots (`.bmp`, 24 bit) the board saves with A+B are in the file list like any other file. "Apri" shows a preview at the top of the page and the button turns white and reads "Chiudi": press it to close the preview. "Scarica" downloads the image without opening it.
 - **Editor tab**: opens text files, from the board or from the phone or computer, in a simple editor, to change the code. See "Editor tab" below.
 - **Bottom panel**: shows the name of the last file downloaded, uploaded or deleted, with a progress bar. It stays until you close it or start another operation.
@@ -107,11 +108,25 @@ The **Editor** tab is a simple text editor for the files on the board and for th
 - Several files can be open together, one tab each. The tab says where the file is: **Board** (**Scheda** in Italian) for the board, or **Android**, **Linux**, **Windows**, **macOS** or **iOS** for the device. The text stays in memory while the app is open: changing tab loses nothing, and a file that is already open is not read again.
 - **Commenta** (Comment) puts a `#` at the start of the selected lines (or of the line where the cursor is). **Decommenta** takes it away.
 - **Tab** indents and **Maiusc+Tab** (Shift+Tab) takes the indent away, for one line or for all the selected lines. **Invio** (Enter) starts the new line with the same indent. The indent used is the one the file already has.
-- The number box and **Vai alla riga** (Go to line) take you to a line and select it.
+- In the bar there is a box for the line number and a box for the text to search; the arrow button works for both (on the box used last) and so does Enter. A line number selects that line. The search finds the next place where the text is, ignoring capitals, and starts again from the top when there are no more.
+- **mpy** compiles `.dat` files: see "Compiling to .mpy" below.
 - **Salva** (Save) is active only when the file has changed. Press it and then the same button again when it reads **Confermi?**. A file of the board is written to the board, its size is checked, and the app goes back to the File tab. A file of the device is written over the original file where the browser allows it (Chrome on a computer, Chrome 132 or later on Android); otherwise a copy is downloaded, with a new number in the name if the file already exists. The result is written above the text: "salvato" (saved) or "scaricato" (downloaded). After saving, the file stays open in the Editor tab, so that if the code does not work you do not have to open it again.
 - **Chiudi** (Close) closes the tab of the file. With changes not saved it asks **Confermi?** first, and the changes are lost. A file of the board goes back to the File tab.
 
-If you disconnect the board, the open files stay open, but saving a file of the board needs the board connected. Deleting a file from the board closes its tab. The editor has no search, colours or other options, on purpose: it is for small changes to the code.
+If you disconnect the board, the open files stay open, but saving a file of the board needs the board connected. Deleting a file from the board closes its tab. The editor has no colours or other options, on purpose: it is for small changes to the code.
+
+### Compiling to .mpy
+
+A `.mpy` is a MicroPython program already compiled: the board loads it much faster than the source. The app compiles it itself, with the MicroPython compiler (mpy-cross 1.29.0) running in the browser, with no computer and, for a file on the device, with no board.
+
+It applies to `.dat` files, which here are Python source loaded by a `.py` program with the same name (for example `midi.py`, `midi.dat`, `midi.mpy`). The `.py` program must look for the `.mpy` first and use the `.dat` only if there is no `.mpy`: the app does not add this.
+
+- The **mpy** button next to **Salva** is active only for `.dat` files. It turns on by itself if the `.mpy` is already there.
+- **On**: **Salva** writes the `.dat` and then the `.mpy`, overwriting the old one.
+- **Off**: **Salva** writes the `.dat` and deletes the `.mpy`, if there is one.
+- Turning the button on or off is enough to activate **Salva**, even with no change to the text.
+- If the code has an error, the line number and the message are shown, and the old `.mpy` is deleted so that it does not start instead of the new `.dat`.
+- For a file on the device, the first time the app asks for the folder that contains it, and remembers it. Where the browser cannot open a folder, the `.mpy` is downloaded.
 
 ## Writing a firmware
 
@@ -174,7 +189,8 @@ If you try it on another board, let me know and I will add it to the tested ones
 
 | File | Purpose |
 |---|---|
-| `mpy-file.html` | the app, all in one file |
+| `mpy-file.html` | the app |
+| `mpy-cross.js` | the MicroPython 1.29.0 compiler for the browser (MIT License, Damien P. George and others), loaded the first time it is needed |
 | `manifest.webmanifest` | name, colours and icons for installation |
 | `sw.js` | service worker: keeps a copy so the app opens without a network (the network always wins, so updates arrive on their own) |
 | `icon-192.png`, `icon-512.png` | app icons |
