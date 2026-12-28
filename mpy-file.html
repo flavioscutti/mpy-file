@@ -283,18 +283,30 @@ function pathOk(p) {
   return /^[A-Za-z0-9_. \-\/]+$/.test(p) && p.charAt(0) !== '/' && p.split('/').every(function (x) { return x !== '' && x !== '..'; });
 }
 // files and folders inside folder dir ('' = root); the folders have dir: true
+// data di un file come la mostra la riga; prima del 2025 l'orologio della scheda non era regolato: niente data
+function fileDate(y, mo, d, h, mi) {
+  function due(v) { return ('0' + v).slice(-2); }
+  return y < 2025 ? '' : due(d) + '/' + due(mo) + '/' + y.slice(-2) + ' ' + due(h) + ':' + due(mi);
+}
+// regola l'orologio della scheda con l'ora di questo apparecchio: serve alla data dei file
+Board.prototype.setClock = async function () {
+  const t = new Date();
+  const v = [t.getFullYear(), t.getMonth() + 1, t.getDate(), (t.getDay() + 6) % 7, t.getHours(), t.getMinutes(), t.getSeconds(), 0];
+  const r = await this.exec('import machine\nmachine.RTC().datetime((' + v.join(',') + '))\n');
+  if (r.err) { this.log('clock: ' + r.err); }
+};
 Board.prototype.list = async function (dir) {
   dir = dir || '';
   if (dir !== '' && !pathOk(dir)) { throw new Error('invalid name'); }
-  const r = await this.exec("import os\np='" + dir + "'\nfor n in sorted(os.listdir(p) if p else os.listdir()):\n s=os.stat((p+'/' if p else '')+n)\n print(n,s[6],(s[0]&0x4000)>>14)\n");
+  const r = await this.exec("import os,time\np='" + dir + "'\nfor n in sorted(os.listdir(p) if p else os.listdir()):\n s=os.stat((p+'/' if p else '')+n)\n print(n,s[6],(s[0]&0x4000)>>14,*time.localtime(s[8])[:5])\n");
   if (r.err) { throw new Error(r.err); }
   const files = [];
   const log = this.log;
   new TextDecoder().decode(r.out).split('\n').forEach(function (l) {
-    const m = /^(.+) (\d+) ([01])\s*$/.exec(l.replace(/\r/g, ''));
+    const m = /^(.+) (\d+) ([01]) (\d+) (\d+) (\d+) (\d+) (\d+)\s*$/.exec(l.replace(/\r/g, ''));
     if (!m) { return; }
     if (!NAME_OK.test(m[1])) { log('name not handled: ' + m[1]); return; }
-    files.push({ name: m[1], path: (dir ? dir + '/' : '') + m[1], size: parseInt(m[2], 10), dir: m[3] === '1' });
+    files.push({ name: m[1], path: (dir ? dir + '/' : '') + m[1], size: parseInt(m[2], 10), dir: m[3] === '1', date: fileDate(m[4], m[5], m[6], m[7], m[8]) });
   });
   return files;
 };
@@ -813,7 +825,7 @@ async function openBoard(dev, log) {
   function makeRow(f, buttons) {
     const row = document.createElement('div'); row.className = 'file' + (current && current.path === f.path ? ' sel' : '');
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = f.name + (f.dir ? '/' : '');
-    const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? tr('folder') : fmt(f.size);
+    const sz = document.createElement('span'); sz.className = 'size'; sz.textContent = f.dir ? tr('folder') : fmt(f.size) + (f.date ? '\u00a0\u00a0\u00a0' + f.date : '');
     const info = document.createElement('div'); info.className = 'info';
     const btns = document.createElement('div'); btns.className = 'btns';
     info.appendChild(nm); info.appendChild(sz);
@@ -1145,6 +1157,7 @@ async function openBoard(dev, log) {
       }
       status(tr('stopping'));
       await board.enterRaw();
+      await board.setClock();
       setConnected(true);
       await refresh();
     } catch (e) {
