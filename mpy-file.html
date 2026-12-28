@@ -34,6 +34,9 @@
   .file .info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .file .btns { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; }
   .row.split { justify-content: space-between; }
+  .row .due { display: flex; gap: 8px; }
+  #newrow { display: none; gap: 8px; margin-bottom: 10px; }
+  #newrow input { flex: 1; min-width: 0; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid #30363d; background: #0d1116; color: #e6edf3; font-size: 16px; font-family: ui-monospace, Menlo, Consolas, monospace; }
   .cwdrow { padding: 10px 8px 6px 8px; border-top: 1px solid #21262d; min-height: 40px; }
   .cwdrow .sub { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
   button.white { background: #fff; border-color: #fff; color: #0d1116; font-weight: 600; }
@@ -153,8 +156,12 @@
 <div id="pFile">
   <div class="row split">
     <button id="bBack" data-t="back" disabled></button>
-    <button id="bUp" data-t="upload" disabled></button>
+    <span class="due"><button id="bNew" data-t="newdir" disabled></button><button id="bUp" data-t="upload" disabled></button></span>
     <input type="file" id="fUp" multiple style="display:none">
+  </div>
+  <div id="newrow">
+    <input type="text" id="newname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button id="newClose" data-t="close"></button><button id="newOk" data-t="save" disabled></button>
   </div>
   <div class="cwdrow">
     <span class="sub" id="cwd"></span>
@@ -321,6 +328,11 @@ Board.prototype.put = async function (path, data, onFrac) {
     if (r.err) { throw new Error(r.err); }
     if (onFrac) { onFrac(Math.min(1, (i + part.length) / data.length)); }
   }
+};
+Board.prototype.mkdir = async function (path) {
+  if (!pathOk(path)) { throw new Error('invalid name'); }
+  const r = await this.exec("import os\nos.mkdir('" + path + "')\n");
+  if (r.err) { throw new Error(r.err); }
 };
 // delete a file, or a folder with everything inside
 Board.prototype.remove = async function (path) {
@@ -607,7 +619,7 @@ async function openBoard(dev, log) {
   const I = {
     en: {
       sub: 'The files of the board, over USB.', connect: 'Connect', disconnect: 'Disconnect', closed: 'Disconnected.', refresh: 'Refresh', restart: 'Restart',
-      tfile: 'Files', tfw: 'Firmware', ted: 'Editor', noed: 'No file open. Press Open here, or on a file in the Files tab.', orb: 'Board', device: 'Device', devsaved: '{0} saved.', nobd: 'The board is not connected. Press Connect first.', upload: 'Upload', back: 'Back', close: 'Close',
+      tfile: 'Files', tfw: 'Firmware', ted: 'Editor', noed: 'No file open. Press Open here, or on a file in the Files tab.', orb: 'Board', device: 'Device', devsaved: '{0} saved.', nobd: 'The board is not connected. Press Connect first.', upload: 'Upload', newdir: 'New folder', made: 'Folder {0} created', back: 'Back', close: 'Close',
       open: 'Open', download: 'Download', del: 'Delete', confirm: 'Confirm?', folder: 'folder',
       emptydir: 'Empty folder.', nofiles: 'No files on the board.',
       connected: 'Connected. {0} items in /{1}.', connectedroot: 'Connected. {0} items on the board.',
@@ -639,7 +651,7 @@ async function openBoard(dev, log) {
     },
     it: {
       sub: 'I file della scheda, via USB.', connect: 'Connetti', disconnect: 'Disconnetti', closed: 'Disconnesso.', refresh: 'Aggiorna', restart: 'Riavvia',
-      tfile: 'File', tfw: 'Firmware', ted: 'Editor', noed: 'Nessun file aperto. Premi Apri qui, oppure su un file nella tab File.', orb: 'Scheda', device: 'Dispositivo', devsaved: '{0} salvato.', nobd: 'La scheda non e collegata. Premi Connetti.', upload: 'Upload', back: 'Indietro', close: 'Chiudi',
+      tfile: 'File', tfw: 'Firmware', ted: 'Editor', noed: 'Nessun file aperto. Premi Apri qui, oppure su un file nella tab File.', orb: 'Scheda', device: 'Dispositivo', devsaved: '{0} salvato.', nobd: 'La scheda non e collegata. Premi Connetti.', upload: 'Upload', newdir: 'Nuova cartella', made: 'Cartella {0} creata', back: 'Indietro', close: 'Chiudi',
       open: 'Apri', download: 'Scarica', del: 'Elimina', confirm: 'Confermi?', folder: 'cartella',
       emptydir: 'Cartella vuota.', nofiles: 'Nessun file sulla scheda.',
       connected: 'Connesso. {0} voci in /{1}.', connectedroot: 'Connesso. {0} voci sulla scheda.',
@@ -718,6 +730,8 @@ async function openBoard(dev, log) {
     $('bConnect').textContent = tr(on ? 'disconnect' : 'connect');
     $('bRefresh').disabled = !on;
     $('bUp').disabled = !on;
+    $('bNew').disabled = !on;
+    if (!on) { newEnd(); }
     $('bBack').disabled = !on;
     $('bRestart').disabled = !on;
     if (on) { inBoot = false; }
@@ -875,7 +889,7 @@ async function openBoard(dev, log) {
     entries.forEach(function (f) {
       f.row = null;
       if (f.dir) {
-        lf.appendChild(makeRow(f, [btn(tr('open'), function () { openDir(f.path); }), delButton(f)]));
+        lf.appendChild(makeRow(f, [btn(tr('open'), function () { newEnd(); openDir(f.path); }), delButton(f)]));
       } else if (isBmp(f.name)) {
         // Apri apre l'anteprima; con l'immagine aperta lo stesso tasto diventa bianco, si chiama Chiudi e la chiude
         f.bo = btn(tr('open'), function () {
@@ -1013,11 +1027,60 @@ async function openBoard(dev, log) {
   // Upload: the file picker of Android; every chosen file goes to the root of the board's flash
   $('bBack').onclick = async function () {
     if (busy || cwd === '') { return; }
+    newEnd();
     const k = cwd.lastIndexOf('/');
     cwd = k < 0 ? '' : cwd.substring(0, k);
     hidePreview();
     try { await refresh(); } catch (e) { status(tr('err') + e.message); log('error: ' + e.message); }
   };
+
+  // Nuova cartella: nella cartella aperta. Salva si accende solo se c'e un nome nuovo
+  function newEnd() { $('newrow').style.display = 'none'; $('newname').value = ''; $('newOk').disabled = true; }
+  function newOk() {
+    const n = $('newname').value;
+    return NAME_OK.test(n) && n !== '.' && n !== '..' && !entries.some(function (x) { return x.name === n; });
+  }
+  $('bNew').onclick = function () { if (!busy) { $('newrow').style.display = 'flex'; $('newname').focus(); } };
+  $('newClose').onclick = newEnd;
+  $('newname').oninput = function () { $('newOk').disabled = !newOk(); };
+  $('newname').onkeydown = function (e) {
+    if (e.key === 'Enter') { $('newOk').click(); }
+    if (e.key === 'Escape') { newEnd(); }
+  };
+  $('newOk').onclick = async function () {
+    if (busy || !newOk()) { return; }
+    const n = $('newname').value;
+    busy = true;
+    try {
+      await board.mkdir((cwd ? cwd + '/' : '') + n);
+      newEnd();
+      busy = false;
+      await refresh();
+      pan(tr('made', n), 1);
+    } catch (e) {
+      pan(tr('err') + e.message);
+      log('error: ' + e.message);
+    }
+    busy = false;
+  };
+
+  // un .dat caricato sulla scheda viene compilato e il suo .mpy sostituito
+  async function upMpy(dir, name, data) {
+    const mpy = name.replace(/\.dat$/i, '.mpy');
+    pan(tr('mpybuild', mpy), 0);
+    let bin;
+    try { bin = await compileMpy(data, name.replace(/\.dat$/i, '.py')); }
+    catch (e) {
+      // il .mpy vecchio non deve restare: partirebbe al posto del .dat nuovo
+      if (e.compile && entries.some(function (x) { return x.name === mpy; })) { await board.remove(dir + mpy); await refresh(); }
+      throw e;
+    }
+    await board.put(dir + mpy, bin, pbar);
+    await refresh();
+    const g = entries.filter(function (x) { return x.name === mpy; })[0];
+    if (!g || g.size !== bin.length) { throw new Error(tr('sizebad', mpy)); }
+    pan(tr('mpyok', mpy), 1);
+  }
 
   $('bUp').onclick = function () { if (!busy) { $('fUp').click(); } };
   $('fUp').onchange = async function () {
@@ -1039,6 +1102,7 @@ async function openBoard(dev, log) {
         const g = entries.filter(function (x) { return x.name === fl.name; })[0];
         if (!g || g.size !== data.length) { throw new Error(tr('sizebad', fl.name)); }
         pan(old ? tr('preplaced', fl.name) : tr('puploaded', fl.name), 1);
+        if (/\.dat$/i.test(fl.name)) { await upMpy(cwd ? cwd + '/' : '', fl.name, data); }
       }
     } catch (e) {
       pan(tr('err') + e.message);
